@@ -55,8 +55,7 @@ struct GitHubReleaseInfo: Decodable {
 
 @MainActor
 final class AppSettingsManager: ObservableObject {
-    // ЗАМЕНИ НА СВОИ ДАННЫЕ GITHUB
-    private let githubOwner = "YOUR_GITHUB_USERNAME"
+    private let githubOwner = "DriZ"
     private let githubRepo = "CleanMac"
     
     @Published var selectedLanguage: AppLanguage {

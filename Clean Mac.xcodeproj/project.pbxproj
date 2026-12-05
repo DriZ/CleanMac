@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		8DBEF1B730C46CBE002A4140 /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = 8DBEF1B530C46CB9002A4140 /* .gitignore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		8DBEF19930C44A91002A4140 /* Clean Mac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Clean Mac.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		8DBEF1B530C46CB9002A4140 /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -34,6 +39,7 @@
 			children = (
 				8DBEF19B30C44A91002A4140 /* Clean Mac */,
 				8DBEF19A30C44A91002A4140 /* Products */,
+				8DBEF1B530C46CB9002A4140 /* .gitignore */,
 			);
 			sourceTree = "<group>";
 		};
@@ -109,6 +115,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8DBEF1B730C46CBE002A4140 /* .gitignore in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
