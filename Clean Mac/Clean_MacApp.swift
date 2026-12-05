@@ -9,9 +9,11 @@ import SwiftUI
 
 @main
 struct Clean_MacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     var body: some Scene {
         WindowGroup {
             ContentView()
         }
+            .windowStyle(.hiddenTitleBar)
     }
 }
