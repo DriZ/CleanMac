@@ -21,6 +21,11 @@
 			path = "Clean Mac";
 			sourceTree = "<group>";
 		};
+		8DBEF1DC30C4702D002A4140 /* .github */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = .github;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -37,6 +42,7 @@
 		8DBEF19030C44A91002A4140 = {
 			isa = PBXGroup;
 			children = (
+				8DBEF1DC30C4702D002A4140 /* .github */,
 				8DBEF19B30C44A91002A4140 /* Clean Mac */,
 				8DBEF19A30C44A91002A4140 /* Products */,
 				8DBEF1B530C46CB9002A4140 /* .gitignore */,
@@ -68,6 +74,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				8DBEF19B30C44A91002A4140 /* Clean Mac */,
+				8DBEF1DC30C4702D002A4140 /* .github */,
 			);
 			name = "Clean Mac";
 			packageProductDependencies = (
