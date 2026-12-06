@@ -79,6 +79,7 @@ struct SettingsView: View {
                     icon: "arrow.triangle.2.circlepath"
                 ) {
                     VStack(alignment: .leading, spacing: 16) {
+                        
                         // Блок с иконкой приложения и версией
                         HStack(spacing: 14) {
                             Image(nsImage: NSApplication.shared.applicationIconImage)
@@ -97,30 +98,57 @@ struct SettingsView: View {
                             
                             Spacer()
                             
-                            Button {
-                                Task {
-                                    await settings.checkForUpdates(silent: false)
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    if settings.isCheckingUpdates {
-                                        ProgressView()
-                                            .controlSize(.small)
-                                            .tint(.white)
-                                    } else {
-                                        Image(systemName: "arrow.clockwise")
-                                            .font(.system(size: 11, weight: .semibold))
+                            if settings.hasNewerVersion && settings.latestZipDownloadURL != nil {
+                                Button {
+                                    Task {
+                                        await settings.downloadAndInstallUpdate()
                                     }
-                                    Text(settings.localized("check_updates_btn"))
-                                        .font(.system(size: 12, weight: .semibold))
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        if settings.isInstallingUpdate {
+                                            ProgressView()
+                                                .controlSize(.small)
+                                                .tint(.white)
+                                        } else {
+                                            Image(systemName: "arrow.down.circle.fill")
+                                                .font(.system(size: 12, weight: .semibold))
+                                        }
+                                        Text(settings.localized("install_update_btn"))
+                                            .font(.system(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(Capsule().fill(accentColor))
                                 }
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(Capsule().fill(accentColor))
+                                .buttonStyle(.plain)
+                                .disabled(settings.isCheckingUpdates || settings.isInstallingUpdate)
+                            } else {
+                                Button {
+                                    Task {
+                                        await settings.checkForUpdates(silent: false)
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        if settings.isCheckingUpdates {
+                                            ProgressView()
+                                                .controlSize(.small)
+                                                .tint(.white)
+                                        } else {
+                                            Image(systemName: "arrow.clockwise")
+                                                .font(.system(size: 11, weight: .semibold))
+                                        }
+                                        Text(settings.localized("check_updates_btn"))
+                                            .font(.system(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(Capsule().fill(accentColor))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(settings.isCheckingUpdates || settings.isInstallingUpdate)
                             }
-                            .buttonStyle(.plain)
-                            .disabled(settings.isCheckingUpdates)
                         }
                         
                         if !settings.updateStatusText.isEmpty {

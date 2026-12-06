@@ -1,11 +1,5 @@
-//
-//  LocalizationAndSettingsManager.swift
-//  Clean Mac
-//
-//  Created by driz on 05.12.2026.
-//
-
 import Foundation
+import AppKit
 import Combine
 
 enum AppLanguage: String, CaseIterable, Identifiable {
@@ -39,22 +33,35 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 }
 
+struct GitHubReleaseAsset: Decodable {
+    let name: String
+    let browserDownloadUrl: String
+    
+    enum CodingKeys: String, CodingKey {
+        case name
+        case browserDownloadUrl = "browser_download_url"
+    }
+}
+
 struct GitHubReleaseInfo: Decodable {
     let tagName: String
     let name: String?
     let htmlUrl: String
     let body: String?
+    let assets: [GitHubReleaseAsset]?
     
     enum CodingKeys: String, CodingKey {
         case tagName = "tag_name"
         case name
         case htmlUrl = "html_url"
         case body
+        case assets
     }
 }
 
 @MainActor
 final class AppSettingsManager: ObservableObject {
+    // ЗАМЕНИ НА СВОИ ДАННЫЕ GITHUB
     private let githubOwner = "DriZ"
     private let githubRepo = "CleanMac"
     
@@ -71,8 +78,11 @@ final class AppSettingsManager: ObservableObject {
     }
     
     @Published var isCheckingUpdates: Bool = false
+    @Published var isInstallingUpdate: Bool = false
     @Published var updateStatusText: String = ""
     @Published var latestReleaseURL: URL?
+    @Published var latestZipDownloadURL: URL?
+    @Published var hasNewerVersion: Bool = false
     
     var currentVersionString: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -122,6 +132,8 @@ final class AppSettingsManager: ObservableObject {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                hasNewerVersion = false
+                latestZipDownloadURL = nil
                 if !silent {
                     updateStatusText = localized("update_no_releases")
                 }
@@ -135,72 +147,241 @@ final class AppSettingsManager: ObservableObject {
             
             latestReleaseURL = URL(string: release.htmlUrl)
             
+            let zipAsset = release.assets?.first(where: { $0.name.lowercased().hasSuffix(".zip") })
+            latestZipDownloadURL = zipAsset.flatMap { URL(string: $0.browserDownloadUrl) }
+            
             if remoteVersion.compare(localVersion, options: .numeric) == .orderedDescending {
+                hasNewerVersion = true
                 updateStatusText = "\(localized("update_available")): v\(remoteVersion)"
-            } else if !silent {
-                updateStatusText = localized("update_up_to_date")
+            } else {
+                hasNewerVersion = false
+                if !silent {
+                    updateStatusText = localized("update_up_to_date")
+                }
             }
         } catch {
+            hasNewerVersion = false
             if !silent {
                 updateStatusText = localized("update_error")
             }
         }
     }
     
+    func downloadAndInstallUpdate() async {
+        guard let zipURL = latestZipDownloadURL else {
+            if let releaseURL = latestReleaseURL {
+                NSWorkspace.shared.open(releaseURL)
+            }
+            return
+        }
+        
+        let currentAppURL = Bundle.main.bundleURL.standardizedFileURL
+        guard currentAppURL.pathExtension == "app" else {
+            updateStatusText = localized("update_invalid_bundle")
+            return
+        }
+        
+        isInstallingUpdate = true
+        updateStatusText = localized("update_downloading")
+        
+        do {
+            let (downloadedTempURL, response) = try await URLSession.shared.download(from: zipURL)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw NSError(domain: "CleanMac.Updater", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])
+            }
+            
+            updateStatusText = localized("update_extracting")
+            
+            let fm = FileManager.default
+            let workDir = fm.temporaryDirectory.appendingPathComponent("CleanMacUpdate_\(UUID().uuidString)")
+            let archiveFile = workDir.appendingPathComponent("release.zip")
+            let extractDir = workDir.appendingPathComponent("extracted")
+            
+            try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
+            try fm.moveItem(at: downloadedTempURL, to: archiveFile)
+            
+            // Распаковываем .zip через ditto
+            let ditto = Process()
+            ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            ditto.arguments = ["-x", "-k", archiveFile.path, extractDir.path]
+            try ditto.run()
+            ditto.waitUntilExit()
+            guard ditto.terminationStatus == 0 else {
+                throw NSError(domain: "CleanMac.Updater", code: -10, userInfo: [NSLocalizedDescriptionKey: "ditto failed"])
+            }
+            
+            // Ищем распакованный .app внутри extractDir
+            guard let extractedAppURL = findFirstAppBundle(in: extractDir) else {
+                throw NSError(domain: "CleanMac.Updater", code: -11, userInfo: [NSLocalizedDescriptionKey: "No .app found in archive"])
+            }
+            
+            // Снимаем карантин и ставим ad-hoc подпись, чтобы macOS не блокировал запуск
+            let xattr = Process()
+            xattr.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
+            xattr.arguments = ["-cr", extractedAppURL.path]
+            try? xattr.run()
+            xattr.waitUntilExit()
+            
+            let codesign = Process()
+            codesign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            codesign.arguments = ["-s", "-", "--deep", "--force", extractedAppURL.path]
+            try? codesign.run()
+            codesign.waitUntilExit()
+            
+            updateStatusText = localized("update_installing")
+            
+            try launchReplacementScript(
+                sourceAppPath: extractedAppURL.path,
+                targetAppPath: currentAppURL.path,
+                workDirPath: workDir.path,
+                parentPID: ProcessInfo.processInfo.processIdentifier
+            )
+            
+            // Завершаем текущее приложение, чтобы скрипт мог заменить бандл и открыть новый
+            NSApplication.shared.terminate(nil)
+        } catch {
+            isInstallingUpdate = false
+            updateStatusText = "\(localized("update_install_failed")): \(error.localizedDescription)"
+        }
+    }
+    
+    private func findFirstAppBundle(in directory: URL) -> URL? {
+        let fm = FileManager.default
+        if let topItems = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+            if let directApp = topItems.first(where: { $0.pathExtension == "app" }) {
+                return directApp
+            }
+            for item in topItems {
+                var isDir: ObjCBool = false
+                if fm.fileExists(atPath: item.path, isDirectory: &isDir), isDir.boolValue {
+                    if let nested = try? fm.contentsOfDirectory(at: item, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]),
+                       let nestedApp = nested.first(where: { $0.pathExtension == "app" }) {
+                        return nestedApp
+                    }
+                }
+            }
+        }
+        return nil
+    }
+    
+    private func launchReplacementScript(
+        sourceAppPath: String,
+        targetAppPath: String,
+        workDirPath: String,
+        parentPID: Int32
+    ) throws {
+        let targetParentDir = URL(fileURLWithPath: targetAppPath).deletingLastPathComponent().path
+        let needsAdmin = !FileManager.default.isWritableFile(atPath: targetParentDir) || !FileManager.default.isWritableFile(atPath: targetAppPath)
+        
+        func escapeShell(_ s: String) -> String {
+            "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
+        
+        let srcEsc = escapeShell(sourceAppPath)
+        let dstEsc = escapeShell(targetAppPath)
+        let tmpEsc = escapeShell(workDirPath)
+        
+        let replaceCommand: String
+        if needsAdmin {
+            // Запрашиваем права администратора для замены защищенного бандла (например в /Applications)
+            let innerCmd = "rm -rf \(dstEsc) && ditto \(srcEsc) \(dstEsc) && xattr -cr \(dstEsc)"
+            let escapedAppleScript = innerCmd
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"")
+            replaceCommand = "osascript -e 'do shell script \"\(escapedAppleScript)\" with administrator privileges'"
+        } else {
+            replaceCommand = "rm -rf \(dstEsc) && ditto \(srcEsc) \(dstEsc) && xattr -cr \(dstEsc)"
+        }
+        
+        let script = """
+        while kill -0 \(parentPID) 2>/dev/null; do
+            sleep 0.2
+        done
+        \(replaceCommand)
+        open -n \(dstEsc)
+        rm -rf \(tmpEsc)
+        """
+        
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", script]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+    }
+    
     private static let translations: [String: [String: String]] = [
         "en": [
             "settings_title": "Settings",
+            "settings_subtitle": "Customize language and update preferences",
+            "language_section_title": "Interface",
             "language_label": "Language",
+            "language_subtitle": "Defaults to system language (English fallback)",
+            "updates_section_title": "Application & Updates",
             "version_label": "Version",
             "auto_update_label": "Check for updates automatically",
+            "auto_update_subtitle": "Check GitHub Releases when the app starts",
             "check_updates_btn": "Check for Updates",
+            "install_update_btn": "Install Update",
             "open_release_btn": "Open on GitHub",
             "update_up_to_date": "You are on the latest version",
             "update_available": "New version available",
             "update_no_releases": "No published releases found",
             "update_error": "Failed to check updates",
             "update_configure_repo": "Set your GitHub username in AppSettingsManager",
-            "settings_subtitle": "Customize language and update preferences",
-            "language_section_title": "Interface",
-            "language_subtitle": "Defaults to system language",
-            "updates_section_title": "Application & Updates",
-            "auto_update_subtitle": "Check GitHub Releases when the app starts",
+            "update_downloading": "Downloading update archive...",
+            "update_extracting": "Extracting application...",
+            "update_installing": "Installing update and restarting...",
+            "update_invalid_bundle": "Cannot update from non-.app bundle",
+            "update_install_failed": "Update failed"
         ],
         "ru": [
             "settings_title": "Настройки",
+            "settings_subtitle": "Параметры интерфейса и проверки обновлений",
+            "language_section_title": "Интерфейс",
             "language_label": "Язык",
+            "language_subtitle": "По умолчанию берется язык системы (иначе английский)",
+            "updates_section_title": "Приложение и обновления",
             "version_label": "Версия",
             "auto_update_label": "Автоматически проверять обновления",
+            "auto_update_subtitle": "Проверять новые релизы на GitHub при запуске",
             "check_updates_btn": "Проверить обновления",
+            "install_update_btn": "Установить обновление",
             "open_release_btn": "Открыть на GitHub",
             "update_up_to_date": "Установлена актуальная версия",
             "update_available": "Доступна новая версия",
             "update_no_releases": "Опубликованные релизы не найдены",
             "update_error": "Не удалось проверить обновления",
             "update_configure_repo": "Укажите свой GitHub логин в AppSettingsManager",
-            "settings_subtitle": "Параметры интерфейса и проверки обновлений",
-            "language_section_title": "Интерфейс",
-            "language_subtitle": "По умолчанию берется язык системы",
-            "updates_section_title": "Приложение и обновления",
-            "auto_update_subtitle": "Проверять новые релизы на GitHub при запуске",
+            "update_downloading": "Скачиваю архив обновления...",
+            "update_extracting": "Распаковываю приложение...",
+            "update_installing": "Устанавливаю и перезапускаю...",
+            "update_invalid_bundle": "Обновление возможно только из .app бандла",
+            "update_install_failed": "Ошибка обновления"
         ],
         "uk": [
             "settings_title": "Налаштування",
+            "settings_subtitle": "Параметри інтерфейсу та перевірки оновлень",
+            "language_section_title": "Інтерфейс",
             "language_label": "Мова",
+            "language_subtitle": "За замовчуванням береться мова системи (інакше англійська)",
+            "updates_section_title": "Програма та оновлення",
             "version_label": "Версія",
             "auto_update_label": "Автоматично перевіряти оновлення",
+            "auto_update_subtitle": "Перевіряти нові релізи на GitHub під час запуску",
             "check_updates_btn": "Перевірити оновлення",
+            "install_update_btn": "Встановити оновлення",
             "open_release_btn": "Відкрити на GitHub",
             "update_up_to_date": "Встановлено актуальну версію",
             "update_available": "Доступна нова версія",
             "update_no_releases": "Опубліковані релізи не знайдено",
             "update_error": "Не вдалося перевірити оновлення",
             "update_configure_repo": "Вкажіть свій GitHub логін у AppSettingsManager",
-            "settings_subtitle": "Параметри інтерфейсу та перевірки оновлень",
-            "language_section_title": "Інтерфейс",
-            "language_subtitle": "За замовчуванням береться мова системи",
-            "updates_section_title": "Програма та оновлення",
-            "auto_update_subtitle": "Перевіряти нові релізи на GitHub під час запуску",
+            "update_downloading": "Завантажую архів оновлення...",
+            "update_extracting": "Розпаковую програму...",
+            "update_installing": "Встановлюю та перезапускаю...",
+            "update_invalid_bundle": "Оновлення можливе лише з .app бандла",
+            "update_install_failed": "Помилка оновлення"
         ]
     ]
 }
