@@ -1,3 +1,10 @@
+//
+//  LocalizationAndSettingsManager.swift
+//  Clean Mac
+//
+//  Created by driz on 05.12.2026.
+//
+
 import Foundation
 import AppKit
 import Combine
@@ -333,7 +340,23 @@ final class AppSettingsManager: ObservableObject {
             "update_extracting": "Extracting application...",
             "update_installing": "Installing update and restarting...",
             "update_invalid_bundle": "Cannot update from non-.app bundle",
-            "update_install_failed": "Update failed"
+            "update_install_failed": "Update failed",
+            "startup_title": "Startup",
+            "startup_subtitle": "Manage items that launch at login",
+            "startup_empty_title": "No startup items found",
+            "startup_empty_description": "No LaunchAgent, LaunchDaemon or login items detected.",
+            "startup_scanning": "Scanning...",
+            "startup_scanning_description": "Reading LaunchAgents, LaunchDaemons and login items...",
+            "startup_total": "Total: %d",
+            "startup_refresh": "Refresh",
+            "startup_list_updated": "List updated",
+            "startup_status_changed": "Status changed: %@",
+            "startup_removed_from_login": "Removed from login: %@",
+            "startup_removed": "Removed: %@",
+            "startup_failed_to_read": "Failed to read item",
+            "startup_no_write_permission": "No write permission for %@",
+            "startup_failed_to_delete": "Failed to delete %@",
+            "startup_failed_to_open_login_items": "Failed to open login items list"
         ],
         "ru": [
             "settings_title": "Настройки",
@@ -357,7 +380,23 @@ final class AppSettingsManager: ObservableObject {
             "update_extracting": "Распаковываю приложение...",
             "update_installing": "Устанавливаю и перезапускаю...",
             "update_invalid_bundle": "Обновление возможно только из .app бандла",
-            "update_install_failed": "Ошибка обновления"
+            "update_install_failed": "Ошибка обновления",
+            "startup_title": "Автозагрузка",
+            "startup_subtitle": "Управление элементами, которые запускаются при входе в систему",
+            "startup_empty_title": "Элементы автозагрузки не найдены",
+            "startup_empty_description": "Не обнаружено LaunchAgent, LaunchDaemon или записей входа в систему.",
+            "startup_scanning": "Сканирование...",
+            "startup_scanning_description": "Чтение LaunchAgents, LaunchDaemons и элементов входа...",
+            "startup_total": "Всего: %d",
+            "startup_refresh": "Обновить",
+            "startup_list_updated": "Список обновлён",
+            "startup_status_changed": "Статус изменён: %@",
+            "startup_removed_from_login": "Удалено из входа: %@",
+            "startup_removed": "Удалён: %@",
+            "startup_failed_to_read": "Не удалось прочитать элемент",
+            "startup_no_write_permission": "Нет прав для записи в %@",
+            "startup_failed_to_delete": "Не удалось удалить %@",
+            "startup_failed_to_open_login_items": "Не удалось открыть список элементов входа"
         ],
         "uk": [
             "settings_title": "Налаштування",
@@ -381,7 +420,23 @@ final class AppSettingsManager: ObservableObject {
             "update_extracting": "Розпаковую програму...",
             "update_installing": "Встановлюю та перезапускаю...",
             "update_invalid_bundle": "Оновлення можливе лише з .app бандла",
-            "update_install_failed": "Помилка оновлення"
+            "update_install_failed": "Помилка оновлення",
+            "startup_title": "Автозавантаження",
+            "startup_subtitle": "Керування елементами, які запускаються під час входу в систему",
+            "startup_empty_title": "Елементи автозавантаження не знайдено",
+            "startup_empty_description": "Не виявлено LaunchAgent, LaunchDaemon або записів входу в систему.",
+            "startup_scanning": "Сканування...",
+            "startup_scanning_description": "Читання LaunchAgents, LaunchDaemons і елементів входу...",
+            "startup_total": "Усього: %d",
+            "startup_refresh": "Оновити",
+            "startup_list_updated": "Список оновлено",
+            "startup_status_changed": "Статус змінено: %@",
+            "startup_removed_from_login": "Видалено з входу: %@",
+            "startup_removed": "Видалено: %@",
+            "startup_failed_to_read": "Не вдалося прочитати елемент",
+            "startup_no_write_permission": "Немає прав на запис у %@",
+            "startup_failed_to_delete": "Не вдалося видалити %@",
+            "startup_failed_to_open_login_items": "Не вдалося відкрити список елементів входу"
         ]
     ]
 }

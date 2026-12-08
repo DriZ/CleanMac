@@ -364,17 +364,22 @@ private struct ResidualRowView: View {
             Text(item.isDockTile ? "Dock" : item.size.formattedFileSize)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(.white.opacity(0.7))
+                .fixedSize(horizontal: true, vertical: false)
+
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([item.url])
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.callout)
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .buttonStyle(.plain)
+            .help("Показать в Finder")
         }
         .padding(8)
         .background(Color.white.opacity(0.04))
         .cornerRadius(8)
         .contextMenu {
-            Button {
-                revealInFinder(url: item.url)
-            } label: {
-                Label("Открыть в Finder", systemImage: "folder")
-            }
-            
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)

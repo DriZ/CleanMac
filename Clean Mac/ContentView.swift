@@ -162,21 +162,11 @@ struct ContentView: View {
             // Пока тут заглушки, дальше заменим их на реальные модули
             switch selectedTab {
             case .cleaner:
-                PlaceholderModuleView(
-                    title: "Системный мусор",
-                    subtitle: "Безопасное сканирование кэшей, логов и временных файлов",
-                    icon: "sparkles",
-                    color: selectedTab.accentColor
-                )
+                CleanupView()
             case .uninstaller:
                 UninstallerView(accentColor: selectedTab.accentColor)
             case .startup:
-                PlaceholderModuleView(
-                    title: "Автозагрузка",
-                    subtitle: "Управление LaunchAgents, Daemons и фоновыми задачами",
-                    icon: "bolt.circle",
-                    color: selectedTab.accentColor
-                )
+                StartupView(accentColor: selectedTab.accentColor)
             case .settings:
                 SettingsView(settings: settingsManager, accentColor: selectedTab.accentColor)
             }
