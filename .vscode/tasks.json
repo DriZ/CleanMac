@@ -1,0 +1,59 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Clean Mac",
+      "type": "shell",
+      "command": "xcodebuild",
+      "args": [
+        "-project",
+        "Clean Mac.xcodeproj",
+        "-scheme",
+        "Clean Mac",
+        "-configuration",
+        "Debug",
+        "-derivedDataPath",
+        "${workspaceFolder}/.build/DerivedData",
+        "build"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "Run Clean Mac",
+      "type": "shell",
+      "dependsOn": "Build Clean Mac",
+      "command": "open",
+      "args": [
+        "-n",
+        "${workspaceFolder}/.build/DerivedData/Build/Products/Debug/Clean Mac.app"
+      ],
+      "group": "none",
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Clean Build Cache",
+      "type": "shell",
+      "command": "rm",
+      "args": [
+        "-rf",
+        "${workspaceFolder}/.build"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    }
+  ]
+}

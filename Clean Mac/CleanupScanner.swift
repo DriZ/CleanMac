@@ -70,6 +70,10 @@ actor CleanupScanner {
         }
 
         let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        let ollamaDirPath = home.appendingPathComponent(".ollama", isDirectory: true).standardizedFileURL.path
+        let isOllamaTarget = appName.lowercased().contains("ollama")
+            || bundleIdentifier?.lowercased().contains("ollama") == true
+
         let searchDirectories: [URL] = [
             home.appendingPathComponent("Library/Application Support", isDirectory: true),
             home.appendingPathComponent("Library/Caches", isDirectory: true),
@@ -82,16 +86,19 @@ actor CleanupScanner {
         ]
 
         for dirURL in searchDirectories {
+            let isInsideOllamaRoot = dirURL.standardizedFileURL.path == ollamaDirPath
+            if isInsideOllamaRoot && !isOllamaTarget {
+                continue
+            }
+
             let entries = listTopLevelEntries(in: dirURL, skipped: &skipped)
             for entryURL in entries {
                 let normalizedPath = entryURL.standardizedFileURL.path
                 guard !seenPaths.contains(normalizedPath) else { continue }
                 guard isSafeToInspect(entryURL) else { continue }
 
-                // Если это специальная директория вроде ~/.ollama, берем содержимое, а не всю папку целиком без разбора
-                let isKnownModelRoot = normalizedPath == home.appendingPathComponent(".ollama").path
-                let matches = isKnownModelRoot
-                    ? tokens.contains("ollama")
+                let matches = isInsideOllamaRoot
+                    ? isOllamaTarget
                     : matchesTokens(candidateName: entryURL.lastPathComponent, tokens: tokens)
 
                 if matches {
@@ -105,7 +112,7 @@ actor CleanupScanner {
                                 sizeBytes: size,
                                 safety: .review,
                                 relatedAppName: appName,
-                                isSelected: false // остаточные файлы лучше помечать на проверку пользователем
+                                isSelected: false
                             )
                         )
                     }
@@ -127,7 +134,6 @@ actor CleanupScanner {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
 
-        // Короткие слова вроде "app" или "ai" отсекаем, чтобы не цеплять лишнее
         if cleanName.count >= 3 {
             result.insert(cleanName)
             result.insert(cleanName.replacingOccurrences(of: " ", with: ""))
@@ -152,7 +158,6 @@ actor CleanupScanner {
             return true
         }
 
-        // Разбиваем имя файла/папки по разделителям (. - _ пробел) на отдельные сегменты
         let parts = lowerCandidate.components(separatedBy: CharacterSet(charactersIn: ".-_ "))
             .filter { $0.count >= 3 }
 
@@ -188,8 +193,8 @@ actor CleanupScanner {
         do {
             return try fileManager.contentsOfDirectory(
                 at: directory,
-                includingPropertiesForKeys: [.isDirectoryKey, .totalFileAllocatedSizeKey, .fileSizeKey],
-                options: [.skipsSubdirectoryDescendants]
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileSizeKey],
+                options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
             )
         } catch {
             skipped.append(directory)
@@ -198,46 +203,52 @@ actor CleanupScanner {
     }
 
     private func directoryOrFileSize(at url: URL, skipped: inout [URL]) -> Int64 {
-        var isDir: ObjCBool = false
-        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDir) else {
+        let keys: Set<URLResourceKey> = [
+            .isRegularFileKey,
+            .isDirectoryKey,
+            .isSymbolicLinkKey,
+            .totalFileAllocatedSizeKey,
+            .fileSizeKey
+        ]
+
+        guard let values = try? url.resourceValues(forKeys: keys) else {
+            skipped.append(url)
             return 0
         }
 
-        if !isDir.boolValue {
-            return singleFileSize(at: url, skipped: &skipped)
+        if values.isSymbolicLink == true {
+            return Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0)
+        }
+
+        if values.isRegularFile == true {
+            return Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0)
+        }
+
+        guard values.isDirectory == true,
+              let enumerator = fileManager.enumerator(
+                at: url,
+                includingPropertiesForKeys: Array(keys),
+                options: []
+              ) else {
+            skipped.append(url)
+            return 0
         }
 
         var total: Int64 = 0
-        guard let enumerator = fileManager.enumerator(
-            at: url,
-            includingPropertiesForKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileSizeKey],
-            options: []
-        ) else {
-            skipped.append(url)
-            return 0
-        }
-
         for case let fileURL as URL in enumerator {
-            total += singleFileSize(at: fileURL, skipped: &skipped)
+            guard let fileValues = try? fileURL.resourceValues(forKeys: keys) else {
+                skipped.append(fileURL)
+                continue
+            }
+            if fileValues.isSymbolicLink == true {
+                enumerator.skipDescendants()
+                continue
+            }
+            if fileValues.isRegularFile == true {
+                total += Int64(fileValues.totalFileAllocatedSize ?? fileValues.fileSize ?? 0)
+            }
         }
 
         return total
-    }
-
-    private func singleFileSize(at url: URL, skipped: inout [URL]) -> Int64 {
-        do {
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileSizeKey])
-            guard values.isRegularFile == true else { return 0 }
-            if let allocated = values.totalFileAllocatedSize {
-                return Int64(allocated)
-            }
-            if let size = values.fileSize {
-                return Int64(size)
-            }
-            return 0
-        } catch {
-            skipped.append(url)
-            return 0
-        }
     }
 }

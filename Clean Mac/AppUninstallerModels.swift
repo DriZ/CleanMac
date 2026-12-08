@@ -71,14 +71,38 @@ class AppUninstallerService: ObservableObject {
         ]
         
         var appURLs: [URL] = []
+        var seenAppPaths = Set<String>()
+
+        func collectApps(in directory: URL, depth: Int, maxDepth: Int) {
+            guard depth <= maxDepth,
+                  let contents = try? fileManager.contentsOfDirectory(
+                      at: directory,
+                      includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey],
+                      options: [.skipsHiddenFiles]
+                  ) else { return }
+
+            for itemURL in contents {
+                let values = try? itemURL.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+                let isPackage = values?.isPackage == true
+                let isDirectory = values?.isDirectory == true
+
+                if itemURL.pathExtension == "app" || isPackage {
+                    let standardized = itemURL.standardizedFileURL.path
+                    if seenAppPaths.insert(standardized).inserted {
+                        appURLs.append(itemURL)
+                    }
+                    // Внутрь .app не углубляемся
+                    continue
+                }
+
+                if isDirectory && depth < maxDepth {
+                    collectApps(in: itemURL, depth: depth + 1, maxDepth: maxDepth)
+                }
+            }
+        }
+
         for dir in searchDirs {
-            guard let contents = try? fileManager.contentsOfDirectory(
-                at: dir,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-            
-            appURLs.append(contentsOf: contents.filter { $0.pathExtension == "app" })
+            collectApps(in: dir, depth: 0, maxDepth: 2)
         }
         
         var foundApps: [InstalledApp] = appURLs.compactMap { url in

@@ -13,22 +13,28 @@ enum StartupItemType: String, CaseIterable, Identifiable, Sendable {
     case loginItem = "Login Item"
 
     var id: String { rawValue }
+
+    var localizedTitle: String {
+        switch self {
+        case .launchAgent:
+            return L10n.Startup.typeLaunchAgent
+        case .launchDaemon:
+            return L10n.Startup.typeLaunchDaemon
+        case .loginItem:
+            return L10n.Startup.typeLoginItem
+        }
+    }
 }
 
 struct StartupItem: Identifiable, Hashable, Sendable {
-    let id = UUID()
     let label: String          // launchd label (для LaunchAgent/LaunchDaemon) или имя элемента (Login Item)
     let name: String           // читаемое имя для отображения
     let path: String           // путь к plist или к приложению
     let type: StartupItemType
     var isEnabled: Bool
-    let url: URL               // URL plist-файла (LaunchAgent/Daemon) или nil для Login Item
+    let url: URL               // URL plist-файла (LaunchAgent/Daemon) или URL приложения (Login Item)
 
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-
-    static func == (lhs: StartupItem, rhs: StartupItem) -> Bool {
-        lhs.id == rhs.id
+    var id: String {
+        "\(type.rawValue)|\(path)|\(label)"
     }
 }

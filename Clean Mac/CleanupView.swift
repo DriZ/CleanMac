@@ -8,8 +8,50 @@
 import SwiftUI
 
 struct CleanupView: View {
-    @StateObject private var viewModel = CleanupViewModel()
+    @ObservedObject var viewModel: CleanupViewModel
     @State private var showReviewConfirmation = false
+    @State private var collapsedKinds: Set<String> = []
+
+    private struct CleanupGroup: Identifiable {
+        let id: String
+        let title: String
+        let items: [CleanupItem]
+        let totalBytes: Int64
+        let selectedCount: Int
+    }
+
+    private var groupedItems: [CleanupGroup] {
+        var buckets: [String: [CleanupItem]] = [:]
+        var order: [String] = []
+
+        for item in viewModel.items {
+            let key = item.kind.rawValue
+            if buckets[key] == nil {
+                order.append(key)
+            }
+            buckets[key, default: []].append(item)
+        }
+
+        return order.compactMap { key in
+            guard let groupItems = buckets[key], !groupItems.isEmpty else { return nil }
+            let sortedItems = groupItems.sorted { $0.sizeBytes > $1.sizeBytes }
+            let total = sortedItems.reduce(into: Int64(0)) { $0 += $1.sizeBytes }
+            let selected = sortedItems.reduce(into: 0) { $0 += ($1.isSelected ? 1 : 0) }
+
+            return CleanupGroup(
+                id: key,
+                title: key,
+                items: sortedItems,
+                totalBytes: total,
+                selectedCount: selected
+            )
+        }
+        .sorted { $0.totalBytes > $1.totalBytes }
+    }
+
+    private var allGroupsCollapsed: Bool {
+        !groupedItems.isEmpty && groupedItems.allSatisfy { collapsedKinds.contains($0.id) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -20,30 +62,19 @@ struct CleanupView: View {
             }
 
             if viewModel.isScanning {
-                ProgressView("Сканирование...")
+                ProgressView(L10n.Cleanup.scanning)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.items.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 36))
-                        .foregroundStyle(.secondary)
-                    Text("Ничего не найдено")
-                        .font(.headline)
-                    Text("Нажмите «Сканировать», чтобы проверить кэши, логи и временные файлы.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyStateView
             } else {
-                itemList
+                groupedItemList
             }
 
             footerBar
         }
         .padding(18)
         .task {
-            if viewModel.items.isEmpty {
+            if viewModel.items.isEmpty && !viewModel.isScanning {
                 await viewModel.scan()
             }
         }
@@ -52,130 +83,280 @@ struct CleanupView: View {
     private var headerBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Очистка системы")
+                Text(L10n.Cleanup.title)
                     .font(.title2.bold())
-                Text("Найдено: \(CleanupViewModel.formatBytes(viewModel.totalBytes))")
+                Text(L10n.Cleanup.found(CleanupViewModel.formatBytes(viewModel.totalBytes)))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            Button("Безопасные") {
+            Button(L10n.Cleanup.selectSafe) {
                 viewModel.selectAllSafe()
             }
             .disabled(viewModel.items.isEmpty || viewModel.isScanning || viewModel.isCleaning)
 
-            Button("Снять выбор") {
+            Button(L10n.Cleanup.deselectAll) {
                 viewModel.deselectAll()
             }
             .disabled(!viewModel.hasSelectedItems || viewModel.isScanning || viewModel.isCleaning)
 
+            if !groupedItems.isEmpty {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        if allGroupsCollapsed {
+                            collapsedKinds.removeAll()
+                        } else {
+                            collapsedKinds = Set(groupedItems.map(\.id))
+                        }
+                    }
+                } label: {
+                    Image(systemName: allGroupsCollapsed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                }
+                .help(allGroupsCollapsed ? "Развернуть все группы" : "Свернуть все группы")
+                .disabled(viewModel.isScanning || viewModel.isCleaning)
+            }
+
             Button {
                 Task { await viewModel.scan() }
             } label: {
-                Label("Сканировать", systemImage: "arrow.clockwise")
+                Label(L10n.Cleanup.scan, systemImage: "arrow.clockwise")
             }
             .disabled(viewModel.isScanning || viewModel.isCleaning)
         }
     }
 
-    private var itemList: some View {
-        List(viewModel.items) { item in
-            HStack(spacing: 12) {
-                Toggle(
-                    "",
-                    isOn: Binding(
-                        get: { item.isSelected },
-                        set: { _ in viewModel.toggleSelection(for: item.id) }
-                    )
-                )
-                .labelsHidden()
-                .disabled(viewModel.isCleaning)
+    private var emptyStateView: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 36))
+                .foregroundStyle(.secondary)
+            Text(L10n.Cleanup.nothingFound)
+                .font(.headline)
+            Text(L10n.Cleanup.scanHint)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(item.name)
-                            .font(.body.weight(.medium))
-                            .lineLimit(1)
-
-                        Text(item.kind.rawValue)
-                            .font(.caption)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.quaternary, in: Capsule())
-                    }
-
-                    Text(item.url.path)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+    private var groupedItemList: some View {
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                ForEach(groupedItems) { group in
+                    groupCard(group)
                 }
+            }
+            .padding(.vertical, 2)
+        }
+    }
 
-                Spacer()
+    private func groupCard(_ group: CleanupGroup) -> some View {
+        let isExpanded = !collapsedKinds.contains(group.id)
+        let allSelected = group.selectedCount == group.items.count && !group.items.isEmpty
+        let someSelected = group.selectedCount > 0 && !allSelected
+        let style = styleForKind(group.title)
 
-                Text(CleanupViewModel.formatBytes(item.sizeBytes))
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
                 Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                    toggleGroup(group, selectAll: !allSelected)
                 } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    Image(systemName: allSelected ? "checkmark.square.fill" : (someSelected ? "minus.square.fill" : "square"))
+                        .font(.system(size: 15))
+                        .foregroundStyle(group.selectedCount > 0 ? Color.accentColor : Color.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("Показать в Finder")
-            }
-            .padding(.vertical, 3)
-            .contextMenu {
+                .disabled(viewModel.isCleaning)
+
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(item.url.path, forType: .string)
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        if isExpanded {
+                            collapsedKinds.insert(group.id)
+                        } else {
+                            collapsedKinds.remove(group.id)
+                        }
+                    }
                 } label: {
-                    Label("Скопировать путь", systemImage: "doc.on.doc")
+                    HStack(spacing: 8) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12)
+
+                        Image(systemName: style.icon)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(style.color)
+                            .frame(width: 22, height: 22)
+                            .background(style.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 6))
+
+                        Text(group.title)
+                            .font(.system(size: 13.5, weight: .semibold))
+
+                        Text("(\(group.items.count))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Text(CleanupViewModel.formatBytes(group.totalBytes))
+                            .font(.callout.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(group.totalBytes >= 100_000_000 ? .primary : .secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.primary.opacity(0.04))
+
+            if isExpanded {
+                Divider()
+                    .opacity(0.35)
+
+                VStack(spacing: 0) {
+                    ForEach(Array(group.items.enumerated()), id: \.element.id) { idx, item in
+                        cleanupRow(item)
+
+                        if idx < group.items.count - 1 {
+                            Divider()
+                                .padding(.leading, 42)
+                                .opacity(0.25)
+                        }
+                    }
                 }
             }
         }
-        .listStyle(.inset)
+        .background(Color.primary.opacity(0.02))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+        )
+    }
+
+    private func cleanupRow(_ item: CleanupItem) -> some View {
+        let isSmall = item.sizeBytes < 1_048_576 // < 1 MB
+        let isCaution = item.safety != .safe
+
+        return HStack(spacing: 12) {
+            Toggle(
+                "",
+                isOn: Binding(
+                    get: { item.isSelected },
+                    set: { _ in viewModel.toggleSelection(for: item.id) }
+                )
+            )
+            .labelsHidden()
+            .disabled(viewModel.isCleaning)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(item.name)
+                        .font(.body.weight(isSmall ? .regular : .medium))
+                        .foregroundStyle(isSmall ? .secondary : .primary)
+                        .lineLimit(1)
+
+                    if isCaution {
+                        Text("Осторожно")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                    }
+                }
+
+                Text(item.url.path)
+                    .font(.caption)
+                    .foregroundStyle(.secondary.opacity(isSmall ? 0.75 : 1.0))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer()
+
+            Text(CleanupViewModel.formatBytes(item.sizeBytes))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(item.sizeBytes >= 100_000_000 ? .primary : .secondary)
+
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([item.url])
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.Common.showInFinder)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(item.url.path, forType: .string)
+            } label: {
+                Label(L10n.Cleanup.copyPath, systemImage: "doc.on.doc")
+            }
+        }
+    }
+
+    private func toggleGroup(_ group: CleanupGroup, selectAll: Bool) {
+        for item in group.items where item.isSelected != selectAll {
+            viewModel.toggleSelection(for: item.id)
+        }
+    }
+
+    private func styleForKind(_ rawKind: String) -> (icon: String, color: Color) {
+        let lower = rawKind.lowercased()
+        if lower.contains("cache") {
+            return ("internaldrive", .blue)
+        } else if lower.contains("log") {
+            return ("doc.text.magnifyingglass", .orange)
+        } else {
+            return ("folder", .purple)
+        }
     }
 
     private var footerBar: some View {
-            HStack {
-                Text("Выбрано к удалению: \(CleanupViewModel.formatBytes(viewModel.selectedBytes))")
-                    .font(.callout.weight(.medium))
+        HStack {
+            Text(L10n.Cleanup.selected(CleanupViewModel.formatBytes(viewModel.selectedBytes)))
+                .font(.callout.weight(.medium))
 
-                Spacer()
+            Spacer()
 
-                Button(role: .destructive) {
-                    showReviewConfirmation = true
-                } label: {
-                    if viewModel.isCleaning {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Label("В Корзину", systemImage: "trash")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .fixedSize(horizontal: true, vertical: false)
-                .disabled(!viewModel.hasSelectedItems || viewModel.isScanning || viewModel.isCleaning)
-                .confirmationDialog(
-                    "Переместить выбранные элементы в Корзину?",
-                    isPresented: $showReviewConfirmation,
-                    titleVisibility: .visible
-                ) {
-                    Button("Переместить в Корзину", role: .destructive) {
-                        Task { await viewModel.cleanSelected() }
-                    }
-                    Button("Отмена", role: .cancel) {}
-                } message: {
-                    Text("Среди выбранных есть элементы, требующие проверки (логи или остаточные файлы приложений).")
+            Button(role: .destructive) {
+                showReviewConfirmation = true
+            } label: {
+                if viewModel.isCleaning {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Label(L10n.Cleanup.moveToTrash, systemImage: "trash")
                 }
             }
+            .buttonStyle(.borderedProminent)
+            .fixedSize(horizontal: true, vertical: false)
+            .disabled(!viewModel.hasSelectedItems || viewModel.isScanning || viewModel.isCleaning)
+            .confirmationDialog(
+                L10n.Cleanup.confirmMoveTitle,
+                isPresented: $showReviewConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(L10n.Cleanup.confirmMoveAction, role: .destructive) {
+                    Task { await viewModel.cleanSelected() }
+                }
+                Button(L10n.Common.cancel, role: .cancel) {}
+            } message: {
+                Text(L10n.Cleanup.confirmMoveMessage)
+            }
         }
+    }
 
     private func statusBanner(text: String) -> some View {
         HStack(spacing: 8) {

@@ -19,7 +19,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     
     var displayName: String {
         switch self {
-        case .system: return "System (Auto)"
+        case .system: return L10n.Settings.languageSystem // Можно тоже локализовать или оставить "System (Auto)"
         case .en: return "English"
         case .ru: return "Русский"
         case .uk: return "Українська"
@@ -68,7 +68,6 @@ struct GitHubReleaseInfo: Decodable {
 
 @MainActor
 final class AppSettingsManager: ObservableObject {
-    // ЗАМЕНИ НА СВОИ ДАННЫЕ GITHUB
     private let githubOwner = "DriZ"
     private let githubRepo = "CleanMac"
     
@@ -114,15 +113,10 @@ final class AppSettingsManager: ObservableObject {
         }
     }
     
-    func localized(_ key: String) -> String {
-        let lang = selectedLanguage.resolvedCode
-        return Self.translations[lang]?[key] ?? Self.translations["en"]?[key] ?? key
-    }
-    
     func checkForUpdates(silent: Bool = false) async {
         guard !githubOwner.contains("YOUR_GITHUB_USERNAME") else {
             if !silent {
-                updateStatusText = localized("update_configure_repo")
+                updateStatusText = L10n.Settings.updateConfigureRepo
             }
             return
         }
@@ -142,7 +136,7 @@ final class AppSettingsManager: ObservableObject {
                 hasNewerVersion = false
                 latestZipDownloadURL = nil
                 if !silent {
-                    updateStatusText = localized("update_no_releases")
+                    updateStatusText = L10n.Settings.updateNoReleases
                 }
                 return
             }
@@ -159,17 +153,17 @@ final class AppSettingsManager: ObservableObject {
             
             if remoteVersion.compare(localVersion, options: .numeric) == .orderedDescending {
                 hasNewerVersion = true
-                updateStatusText = "\(localized("update_available")): v\(remoteVersion)"
+                updateStatusText = "\(L10n.Settings.updateAvailable): v\(remoteVersion)"
             } else {
                 hasNewerVersion = false
                 if !silent {
-                    updateStatusText = localized("update_up_to_date")
+                    updateStatusText = L10n.Settings.updateUpToDate
                 }
             }
         } catch {
             hasNewerVersion = false
             if !silent {
-                updateStatusText = localized("update_error")
+                updateStatusText = L10n.Settings.updateError
             }
         }
     }
@@ -184,12 +178,12 @@ final class AppSettingsManager: ObservableObject {
         
         let currentAppURL = Bundle.main.bundleURL.standardizedFileURL
         guard currentAppURL.pathExtension == "app" else {
-            updateStatusText = localized("update_invalid_bundle")
+            updateStatusText = L10n.Settings.updateInvalidBundle
             return
         }
         
         isInstallingUpdate = true
-        updateStatusText = localized("update_downloading")
+        updateStatusText = L10n.Settings.updateDownloading
         
         do {
             let (downloadedTempURL, response) = try await URLSession.shared.download(from: zipURL)
@@ -197,7 +191,7 @@ final class AppSettingsManager: ObservableObject {
                 throw NSError(domain: "CleanMac.Updater", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])
             }
             
-            updateStatusText = localized("update_extracting")
+            updateStatusText = L10n.Settings.updateExtracting
             
             let fm = FileManager.default
             let workDir = fm.temporaryDirectory.appendingPathComponent("CleanMacUpdate_\(UUID().uuidString)")
@@ -207,7 +201,6 @@ final class AppSettingsManager: ObservableObject {
             try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
             try fm.moveItem(at: downloadedTempURL, to: archiveFile)
             
-            // Распаковываем .zip через ditto
             let ditto = Process()
             ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
             ditto.arguments = ["-x", "-k", archiveFile.path, extractDir.path]
@@ -217,12 +210,10 @@ final class AppSettingsManager: ObservableObject {
                 throw NSError(domain: "CleanMac.Updater", code: -10, userInfo: [NSLocalizedDescriptionKey: "ditto failed"])
             }
             
-            // Ищем распакованный .app внутри extractDir
             guard let extractedAppURL = findFirstAppBundle(in: extractDir) else {
                 throw NSError(domain: "CleanMac.Updater", code: -11, userInfo: [NSLocalizedDescriptionKey: "No .app found in archive"])
             }
             
-            // Снимаем карантин и ставим ad-hoc подпись, чтобы macOS не блокировал запуск
             let xattr = Process()
             xattr.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
             xattr.arguments = ["-cr", extractedAppURL.path]
@@ -235,7 +226,7 @@ final class AppSettingsManager: ObservableObject {
             try? codesign.run()
             codesign.waitUntilExit()
             
-            updateStatusText = localized("update_installing")
+            updateStatusText = L10n.Settings.updateInstalling
             
             try launchReplacementScript(
                 sourceAppPath: extractedAppURL.path,
@@ -244,11 +235,10 @@ final class AppSettingsManager: ObservableObject {
                 parentPID: ProcessInfo.processInfo.processIdentifier
             )
             
-            // Завершаем текущее приложение, чтобы скрипт мог заменить бандл и открыть новый
             NSApplication.shared.terminate(nil)
         } catch {
             isInstallingUpdate = false
-            updateStatusText = "\(localized("update_install_failed")): \(error.localizedDescription)"
+            updateStatusText = "\(L10n.Settings.updateInstallFailed): \(error.localizedDescription)"
         }
     }
     
@@ -290,7 +280,6 @@ final class AppSettingsManager: ObservableObject {
         
         let replaceCommand: String
         if needsAdmin {
-            // Запрашиваем права администратора для замены защищенного бандла (например в /Applications)
             let innerCmd = "rm -rf \(dstEsc) && ditto \(srcEsc) \(dstEsc) && xattr -cr \(dstEsc)"
             let escapedAppleScript = innerCmd
                 .replacingOccurrences(of: "\\", with: "\\\\")
@@ -316,127 +305,4 @@ final class AppSettingsManager: ObservableObject {
         process.standardError = FileHandle.nullDevice
         try process.run()
     }
-    
-    private static let translations: [String: [String: String]] = [
-        "en": [
-            "settings_title": "Settings",
-            "settings_subtitle": "Customize language and update preferences",
-            "language_section_title": "Interface",
-            "language_label": "Language",
-            "language_subtitle": "Defaults to system language (English fallback)",
-            "updates_section_title": "Application & Updates",
-            "version_label": "Version",
-            "auto_update_label": "Check for updates automatically",
-            "auto_update_subtitle": "Check GitHub Releases when the app starts",
-            "check_updates_btn": "Check for Updates",
-            "install_update_btn": "Install Update",
-            "open_release_btn": "Open on GitHub",
-            "update_up_to_date": "You are on the latest version",
-            "update_available": "New version available",
-            "update_no_releases": "No published releases found",
-            "update_error": "Failed to check updates",
-            "update_configure_repo": "Set your GitHub username in AppSettingsManager",
-            "update_downloading": "Downloading update archive...",
-            "update_extracting": "Extracting application...",
-            "update_installing": "Installing update and restarting...",
-            "update_invalid_bundle": "Cannot update from non-.app bundle",
-            "update_install_failed": "Update failed",
-            "startup_title": "Startup",
-            "startup_subtitle": "Manage items that launch at login",
-            "startup_empty_title": "No startup items found",
-            "startup_empty_description": "No LaunchAgent, LaunchDaemon or login items detected.",
-            "startup_scanning": "Scanning...",
-            "startup_scanning_description": "Reading LaunchAgents, LaunchDaemons and login items...",
-            "startup_total": "Total: %d",
-            "startup_refresh": "Refresh",
-            "startup_list_updated": "List updated",
-            "startup_status_changed": "Status changed: %@",
-            "startup_removed_from_login": "Removed from login: %@",
-            "startup_removed": "Removed: %@",
-            "startup_failed_to_read": "Failed to read item",
-            "startup_no_write_permission": "No write permission for %@",
-            "startup_failed_to_delete": "Failed to delete %@",
-            "startup_failed_to_open_login_items": "Failed to open login items list"
-        ],
-        "ru": [
-            "settings_title": "Настройки",
-            "settings_subtitle": "Параметры интерфейса и проверки обновлений",
-            "language_section_title": "Интерфейс",
-            "language_label": "Язык",
-            "language_subtitle": "По умолчанию берется язык системы (иначе английский)",
-            "updates_section_title": "Приложение и обновления",
-            "version_label": "Версия",
-            "auto_update_label": "Автоматически проверять обновления",
-            "auto_update_subtitle": "Проверять новые релизы на GitHub при запуске",
-            "check_updates_btn": "Проверить обновления",
-            "install_update_btn": "Установить обновление",
-            "open_release_btn": "Открыть на GitHub",
-            "update_up_to_date": "Установлена актуальная версия",
-            "update_available": "Доступна новая версия",
-            "update_no_releases": "Опубликованные релизы не найдены",
-            "update_error": "Не удалось проверить обновления",
-            "update_configure_repo": "Укажите свой GitHub логин в AppSettingsManager",
-            "update_downloading": "Скачиваю архив обновления...",
-            "update_extracting": "Распаковываю приложение...",
-            "update_installing": "Устанавливаю и перезапускаю...",
-            "update_invalid_bundle": "Обновление возможно только из .app бандла",
-            "update_install_failed": "Ошибка обновления",
-            "startup_title": "Автозагрузка",
-            "startup_subtitle": "Управление элементами, которые запускаются при входе в систему",
-            "startup_empty_title": "Элементы автозагрузки не найдены",
-            "startup_empty_description": "Не обнаружено LaunchAgent, LaunchDaemon или записей входа в систему.",
-            "startup_scanning": "Сканирование...",
-            "startup_scanning_description": "Чтение LaunchAgents, LaunchDaemons и элементов входа...",
-            "startup_total": "Всего: %d",
-            "startup_refresh": "Обновить",
-            "startup_list_updated": "Список обновлён",
-            "startup_status_changed": "Статус изменён: %@",
-            "startup_removed_from_login": "Удалено из входа: %@",
-            "startup_removed": "Удалён: %@",
-            "startup_failed_to_read": "Не удалось прочитать элемент",
-            "startup_no_write_permission": "Нет прав для записи в %@",
-            "startup_failed_to_delete": "Не удалось удалить %@",
-            "startup_failed_to_open_login_items": "Не удалось открыть список элементов входа"
-        ],
-        "uk": [
-            "settings_title": "Налаштування",
-            "settings_subtitle": "Параметри інтерфейсу та перевірки оновлень",
-            "language_section_title": "Інтерфейс",
-            "language_label": "Мова",
-            "language_subtitle": "За замовчуванням береться мова системи (інакше англійська)",
-            "updates_section_title": "Програма та оновлення",
-            "version_label": "Версія",
-            "auto_update_label": "Автоматично перевіряти оновлення",
-            "auto_update_subtitle": "Перевіряти нові релізи на GitHub під час запуску",
-            "check_updates_btn": "Перевірити оновлення",
-            "install_update_btn": "Встановити оновлення",
-            "open_release_btn": "Відкрити на GitHub",
-            "update_up_to_date": "Встановлено актуальну версію",
-            "update_available": "Доступна нова версія",
-            "update_no_releases": "Опубліковані релізи не знайдено",
-            "update_error": "Не вдалося перевірити оновлення",
-            "update_configure_repo": "Вкажіть свій GitHub логін у AppSettingsManager",
-            "update_downloading": "Завантажую архів оновлення...",
-            "update_extracting": "Розпаковую програму...",
-            "update_installing": "Встановлюю та перезапускаю...",
-            "update_invalid_bundle": "Оновлення можливе лише з .app бандла",
-            "update_install_failed": "Помилка оновлення",
-            "startup_title": "Автозавантаження",
-            "startup_subtitle": "Керування елементами, які запускаються під час входу в систему",
-            "startup_empty_title": "Елементи автозавантаження не знайдено",
-            "startup_empty_description": "Не виявлено LaunchAgent, LaunchDaemon або записів входу в систему.",
-            "startup_scanning": "Сканування...",
-            "startup_scanning_description": "Читання LaunchAgents, LaunchDaemons і елементів входу...",
-            "startup_total": "Усього: %d",
-            "startup_refresh": "Оновити",
-            "startup_list_updated": "Список оновлено",
-            "startup_status_changed": "Статус змінено: %@",
-            "startup_removed_from_login": "Видалено з входу: %@",
-            "startup_removed": "Видалено: %@",
-            "startup_failed_to_read": "Не вдалося прочитати елемент",
-            "startup_no_write_permission": "Немає прав на запис у %@",
-            "startup_failed_to_delete": "Не вдалося видалити %@",
-            "startup_failed_to_open_login_items": "Не вдалося відкрити список елементів входу"
-        ]
-    ]
 }

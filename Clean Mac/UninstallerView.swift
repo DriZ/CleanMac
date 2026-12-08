@@ -10,25 +10,186 @@ import SwiftUI
 struct UninstallerView: View {
     let accentColor: Color
     
-    @StateObject private var service = AppUninstallerService()
+    @ObservedObject var service: AppUninstallerService
     @State private var selectedAppID: InstalledApp.ID?
     @State private var searchText: String = ""
     @State private var statusMessage: String?
     @State private var isUninstalling: Bool = false
+    @State private var groupResidualsByFolder: Bool = true
+    @State private var showSelfDestructAlert = false
+    @State private var sortOrder: AppSortOrder = .dateNewest
+    @State private var appDatesCache: [String: Date] = [:]
+    
+    enum AppSortOrder: String, CaseIterable, Identifiable {
+        case dateNewest
+        case dateOldest
+        case name
+        case size
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .dateNewest: return L10n.Uninstaller.sortDateNewest
+            case .dateOldest: return L10n.Uninstaller.sortDateOldest
+            case .name: return L10n.Uninstaller.sortName
+            case .size: return L10n.Uninstaller.sortSize
+            }
+        }
+    }
+    
+    private func isSelfApp(_ app: InstalledApp) -> Bool {
+        let mainBundle = Bundle.main
+        let sameBundleID = app.bundleIdentifier != nil && app.bundleIdentifier == mainBundle.bundleIdentifier
+        let sameURL = app.appURL.standardizedFileURL.path == mainBundle.bundleURL.standardizedFileURL.path
+        return sameBundleID || sameURL
+    }
+    
+    private func triggerSelfDestruct(app: InstalledApp) {
+        let selectedResidualPaths = app.residuals
+            .filter(\.isSelected)
+            .map(\.url.path)
+
+        // Если сам .app не попал в residuals, добавляем его путь явно
+        var targets = selectedResidualPaths
+        let appPath = app.appURL.standardizedFileURL.path
+        if !targets.contains(appPath) {
+            targets.append(appPath)
+        }
+
+        // Скрипт ждёт завершения Clean Mac, переносит цели в ~/.Trash (или удаляет) и открывает Корзину
+        let shellScript = """
+        sleep 0.6
+        TRASH_DIR="$HOME/.Trash"
+        mkdir -p "$TRASH_DIR"
+        for target in "$@"; do
+            [ -e "$target" ] || continue
+            base="$(basename "$target")"
+            dest="$TRASH_DIR/$base"
+            if [ -e "$dest" ]; then
+                dest="$TRASH_DIR/${base}_$(date +%s)_$$"
+            fi
+            mv "$target" "$dest" 2>/dev/null || rm -rf "$target" 2>/dev/null || true
+        done
+        """
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", shellScript, "cleanmac-selfdestruct"] + targets
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        do {
+            try process.run()
+            NSApp.terminate(nil)
+        } catch {
+            statusMessage = L10n.Uninstaller.uninstallError(error.localizedDescription)
+        }
+    }
+    
+    private func appDate(for app: InstalledApp) -> Date {
+        if let cached = appDatesCache[app.id.uuidString] {
+            return cached
+        }
+        let attrs = try? FileManager.default.attributesOfItem(atPath: app.appURL.path)
+        return (attrs?[.modificationDate] as? Date)
+            ?? (attrs?[.creationDate] as? Date)
+            ?? .distantPast
+    }
     
     private var filteredApps: [InstalledApp] {
+        let base: [InstalledApp]
         if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return service.apps
+            base = service.apps
+        } else {
+            base = service.apps.filter {
+                $0.name.localizedCaseInsensitiveContains(searchText) ||
+                ($0.bundleIdentifier?.localizedCaseInsensitiveContains(searchText) ?? false)
+            }
         }
-        return service.apps.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText) ||
-            ($0.bundleIdentifier?.localizedCaseInsensitiveContains(searchText) ?? false)
+
+        return base.sorted { lhs, rhs in
+            switch sortOrder {
+            case .dateNewest:
+                let lDate = appDate(for: lhs)
+                let rDate = appDate(for: rhs)
+                if lDate != rDate { return lDate > rDate }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+
+            case .dateOldest:
+                let lDate = appDate(for: lhs)
+                let rDate = appDate(for: rhs)
+                if lDate != rDate { return lDate < rDate }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+
+            case .name:
+                let cmp = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+                if cmp != .orderedSame { return cmp == .orderedAscending }
+                return lhs.appSize > rhs.appSize
+
+            case .size:
+                if lhs.appSize != rhs.appSize { return lhs.appSize > rhs.appSize }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            }
         }
+    }
+
+    private func resolvedAppDate(for app: InstalledApp) -> Date {
+        if let cached = appDatesCache[app.id.uuidString] {
+            return cached
+        }
+        let attrs = try? FileManager.default.attributesOfItem(atPath: app.appURL.path)
+        return (attrs?[.modificationDate] as? Date)
+            ?? (attrs?[.creationDate] as? Date)
+            ?? .distantPast
+    }
+
+    private func refreshAppDatesCache() {
+        var updated: [String: Date] = [:]
+        for app in service.apps {
+            let attrs = try? FileManager.default.attributesOfItem(atPath: app.appURL.path)
+            updated[app.id.uuidString] = (attrs?[.modificationDate] as? Date)
+                ?? (attrs?[.creationDate] as? Date)
+                ?? .distantPast
+        }
+        appDatesCache = updated
     }
     
     private var selectedAppIndex: Int? {
         guard let id = selectedAppID else { return nil }
         return service.apps.firstIndex(where: { $0.id == id })
+    }
+    
+    private struct ResidualFolderGroup {
+        let folderName: String
+        let indices: [Int]
+    }
+
+    private func groupedResidualIndices(for appIndex: Int) -> [ResidualFolderGroup] {
+        let residuals = service.apps[appIndex].residuals
+        var buckets: [String: [Int]] = [:]
+        var order: [String] = []
+
+        for i in residuals.indices {
+            let item = residuals[i]
+            let parentPath = item.url.deletingLastPathComponent().path
+            let folderLabel: String
+            if parentPath.contains("/var/folders/") {
+                folderLabel = item.category.isEmpty ? "System Cache" : item.category
+            } else {
+                let name = item.url.deletingLastPathComponent().lastPathComponent
+                folderLabel = name.isEmpty ? parentPath : name
+            }
+
+            if buckets[folderLabel] == nil {
+                order.append(folderLabel)
+            }
+            buckets[folderLabel, default: []].append(i)
+        }
+
+        return order.map { key in
+            ResidualFolderGroup(folderName: key, indices: buckets[key] ?? [])
+        }
     }
     
     var body: some View {
@@ -42,11 +203,19 @@ struct UninstallerView: View {
         .padding(.top, 44) // Отступ под верхнюю панель окна
         .padding([.leading, .trailing, .bottom], 20)
         .task {
-            await service.loadApplications()
-            if let firstID = service.apps.first?.id {
-                selectedAppID = firstID
-                await triggerResidualScan(for: firstID)
+            if service.apps.isEmpty && !service.isLoadingApps {
+                await service.loadApplications()
             }
+
+            // Заполняем кэш дат после загрузки списка приложений
+            var updated: [String: Date] = [:]
+            for app in service.apps {
+                let attrs = try? FileManager.default.attributesOfItem(atPath: app.appURL.path)
+                updated[app.id.uuidString] = (attrs?[.modificationDate] as? Date)
+                    ?? (attrs?[.creationDate] as? Date)
+                    ?? .distantPast
+            }
+            appDatesCache = updated
         }
         .onChange(of: selectedAppID) { newValue in
             guard let newValue else { return }
@@ -64,7 +233,7 @@ struct UninstallerView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.white.opacity(0.5))
-                TextField("Поиск программы...", text: $searchText)
+                TextField(L10n.Uninstaller.searchPlaceholder, text: $searchText)
                     .textFieldStyle(.plain)
                     .foregroundColor(.white)
                 if !searchText.isEmpty {
@@ -74,6 +243,35 @@ struct UninstallerView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                
+                Menu {
+                    ForEach(AppSortOrder.allCases) { order in
+                        Button {
+                            sortOrder = order
+                        } label: {
+                            HStack {
+                                Text(order.title)
+                                if sortOrder == order {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(sortOrder.title)
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(.white.opacity(0.75))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
             }
             .padding(10)
             .background(Color.white.opacity(0.07))
@@ -87,7 +285,7 @@ struct UninstallerView: View {
             if service.isLoadingApps {
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("Загружаем программы...")
+                    Text(L10n.Uninstaller.loadingApps)
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.6))
                 }
@@ -96,14 +294,18 @@ struct UninstallerView: View {
                 ScrollView {
                     LazyVStack(spacing: 6) {
                         ForEach(filteredApps) { app in
-                            AppRowView(
-                                app: app,
-                                isSelected: app.id == selectedAppID,
-                                accentColor: accentColor
-                            )
-                            .onTapGesture {
+                            Button {
                                 selectedAppID = app.id
+                            } label: {
+                                AppRowView(
+                                    app: app,
+                                    isSelected: app.id == selectedAppID,
+                                    accentColor: accentColor
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(RoundedRectangle(cornerRadius: 10))
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -129,7 +331,7 @@ struct UninstallerView: View {
                         .font(.caption)
                         .foregroundColor(.white)
                     Spacer()
-                    Button("Скрыть") {
+                    Button(L10n.Uninstaller.hide) {
                         self.statusMessage = nil
                     }
                     .font(.caption)
@@ -155,11 +357,11 @@ struct UninstallerView: View {
                             .font(.system(size: 22, weight: .bold))
                             .foregroundColor(.white)
                         
-                        Text(app.bundleIdentifier ?? "Без Bundle ID")
+                        Text(app.bundleIdentifier ?? L10n.Uninstaller.noBundleId)
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundColor(.white.opacity(0.55))
                         
-                        Text("Версия \(app.version) • Программа: \(app.appSize.formattedFileSize)")
+                        Text(L10n.Uninstaller.appVersionAndSize(app.version, app.appSize.formattedFileSize))
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.7))
                     }
@@ -170,22 +372,59 @@ struct UninstallerView: View {
                 Divider().background(Color.white.opacity(0.12))
                 
                 // Заголовок списка остатков
-                HStack {
-                    Text("Остаточные файлы в Library")
+                HStack(spacing: 10) {
+                    Text(L10n.Uninstaller.leftoversTitle)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white.opacity(0.9))
-                    
+
                     if app.isScanningResiduals {
                         ProgressView()
                             .scaleEffect(0.7)
                     }
-                    
+
                     Spacer()
-                    
+
+                    if !app.residuals.isEmpty {
+                        let allSelected = app.residuals.allSatisfy(\.isSelected)
+
+                        Button {
+                            let targetState = !allSelected
+                            for i in service.apps[idx].residuals.indices {
+                                service.apps[idx].residuals[i].isSelected = targetState
+                            }
+                        } label: {
+                            Text(allSelected ? L10n.Uninstaller.deselectAll : L10n.Uninstaller.selectAll)
+                                .font(.caption.weight(.medium))
+                                .foregroundColor(.white.opacity(0.85))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                groupResidualsByFolder.toggle()
+                            }
+                        } label: {
+                            Label(
+                                groupResidualsByFolder ? L10n.Uninstaller.groupByFolder : L10n.Uninstaller.groupAsList,
+                                systemImage: groupResidualsByFolder ? "folder.fill" : "list.bullet"
+                            )
+                            .font(.caption.weight(.medium))
+                            .foregroundColor(groupResidualsByFolder ? accentColor : .white.opacity(0.75))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     let residualsTotal = app.residuals.filter(\.isSelected).reduce(0) { $0 + $1.size }
-                    Text("Хвосты: \(residualsTotal.formattedFileSize)")
+                    Text(L10n.Uninstaller.leftoversSize(residualsTotal.formattedFileSize))
                         .font(.caption)
                         .foregroundColor(accentColor)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 
                 // Список найденных следов
@@ -194,11 +433,71 @@ struct UninstallerView: View {
                         Image(systemName: "tray")
                             .font(.system(size: 28))
                             .foregroundColor(.white.opacity(0.35))
-                        Text("Следов в ~/Library не найдено")
+                        Text(L10n.Uninstaller.noLeftoversFound)
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.55))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if groupResidualsByFolder {
+                    let grouped = groupedResidualIndices(for: idx)
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            ForEach(grouped, id: \.folderName) { group in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    let groupSelected = group.indices.allSatisfy { service.apps[idx].residuals[$0].isSelected }
+                                    let groupSize = group.indices
+                                        .filter { service.apps[idx].residuals[$0].isSelected }
+                                        .reduce(0) { $0 + service.apps[idx].residuals[$1].size }
+
+                                    HStack(spacing: 8) {
+                                        Button {
+                                            let nextState = !groupSelected
+                                            for rIdx in group.indices {
+                                                service.apps[idx].residuals[rIdx].isSelected = nextState
+                                            }
+                                        } label: {
+                                            Image(systemName: groupSelected ? "checkmark.square.fill" : "square")
+                                                .foregroundColor(groupSelected ? accentColor : .white.opacity(0.45))
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        Image(systemName: "folder")
+                                            .font(.caption)
+                                            .foregroundColor(.white.opacity(0.65))
+
+                                        Text(group.folderName)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundColor(.white.opacity(0.85))
+                                            .lineLimit(1)
+
+                                        Text("(\(group.indices.count))")
+                                            .font(.caption2)
+                                            .foregroundColor(.white.opacity(0.45))
+
+                                        Spacer()
+
+                                        Text(groupSize.formattedFileSize)
+                                            .font(.caption2.monospacedDigit())
+                                            .foregroundColor(.white.opacity(0.65))
+                                    }
+                                    .padding(.horizontal, 6)
+
+                                    ForEach(group.indices, id: \.self) { rIdx in
+                                        ResidualRowView(
+                                            item: $service.apps[idx].residuals[rIdx],
+                                            accentColor: accentColor
+                                        )
+                                    }
+                                }
+                                .padding(8)
+                                .background(Color.white.opacity(0.025), in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(Color.white.opacity(0.06), lineWidth: 1)
+                                )
+                            }
+                        }
+                    }
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 8) {
@@ -217,7 +516,7 @@ struct UninstallerView: View {
                 // Нижняя панель с кнопкой удаления
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Всего к удалению в Корзину")
+                        Text(L10n.Uninstaller.totalToTrash)
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.6))
                         Text(app.totalRemovalSize.formattedFileSize)
@@ -227,32 +526,54 @@ struct UninstallerView: View {
                     
                     Spacer()
                     
-                    Button(action: {
-                        Task {
-                            await performUninstall(app: app)
+                    let selfApp = isSelfApp(app)
+
+                    Button {
+                        if selfApp {
+                            showSelfDestructAlert = true
+                        } else {
+                            Task {
+                                await performUninstall(app: app)
+                            }
                         }
-                    }) {
+                    } label: {
                         HStack(spacing: 8) {
                             if isUninstalling {
                                 ProgressView()
                                     .scaleEffect(0.75)
                             } else {
-                                Image(systemName: "trash.fill")
+                                Image(systemName: selfApp ? "flame.fill" : "trash.fill")
                             }
-                            Text(isUninstalling ? "Удаляем..." : "В Корзину")
-                                .fixedSize(horizontal: true, vertical: false)
+                            Text(
+                                selfApp
+                                    ? L10n.Uninstaller.selfDestruct
+                                    : (isUninstalling ? L10n.Uninstaller.uninstalling : L10n.Uninstaller.moveToTrash)
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 22)
                         .padding(.vertical, 11)
-                        .background(Capsule().fill(accentColor))
+                        .background(Capsule().fill(selfApp ? Color.red : accentColor))
                         .overlay(
                             Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
                     .disabled(isUninstalling)
+                    .alert(
+                        L10n.Uninstaller.selfDestructTitle,
+                        isPresented: $showSelfDestructAlert,
+                        presenting: app
+                    ) { targetApp in
+                        Button(L10n.Uninstaller.cancel, role: .cancel) {}
+                        Button(L10n.Uninstaller.selfDestructConfirm, role: .destructive) {
+                            triggerSelfDestruct(app: targetApp)
+                        }
+                    } message: { targetApp in
+                        Text(L10n.Uninstaller.selfDestructMessage(targetApp.name))
+                    }
                 }
                 .padding(.top, 8)
                 
@@ -261,7 +582,7 @@ struct UninstallerView: View {
                     Image(systemName: "app.dashed")
                         .font(.system(size: 40))
                         .foregroundColor(.white.opacity(0.35))
-                    Text("Выберите программу слева")
+                    Text(L10n.Uninstaller.selectAppPrompt)
                         .foregroundColor(.white.opacity(0.6))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,10 +611,10 @@ struct UninstallerView: View {
         do {
             let freed = app.totalRemovalSize
             try await service.uninstall(app: app)
-            statusMessage = "«\(app.name)» перемещено в Корзину (освобождено \(freed.formattedFileSize))"
+            statusMessage = L10n.Uninstaller.movedToTrash(app.name, freed.formattedFileSize)
             selectedAppID = service.apps.first?.id
         } catch {
-            statusMessage = "Ошибка удаления: \(error.localizedDescription)"
+            statusMessage = L10n.Uninstaller.uninstallError(error.localizedDescription)
         }
     }
 }
@@ -361,20 +682,20 @@ private struct ResidualRowView: View {
             
             Spacer()
             
-            Text(item.isDockTile ? "Dock" : item.size.formattedFileSize)
+            Text(item.isDockTile ? L10n.Uninstaller.dockTile : item.size.formattedFileSize)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(.white.opacity(0.7))
                 .fixedSize(horizontal: true, vertical: false)
 
             Button {
-                NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                revealInFinder(url: item.url)
             } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.callout)
                     .foregroundStyle(.white.opacity(0.7))
             }
             .buttonStyle(.plain)
-            .help("Показать в Finder")
+            .help(L10n.Common.showInFinder)
         }
         .padding(8)
         .background(Color.white.opacity(0.04))
@@ -384,7 +705,7 @@ private struct ResidualRowView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             } label: {
-                Label("Скопировать путь", systemImage: "doc.on.doc")
+                Label(L10n.Uninstaller.copyPath, systemImage: "doc.on.doc")
             }
         }
     }
