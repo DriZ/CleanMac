@@ -251,6 +251,7 @@ struct SidebarButton: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(isSelected ? Color.white.opacity(0.12) : Color.clear)
