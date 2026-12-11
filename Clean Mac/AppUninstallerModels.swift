@@ -157,22 +157,36 @@ class AppUninstallerService: ObservableObject {
         let appPathLower = app.appURL.standardizedFileURL.path.lowercased()
         let canMatchByName = appNameLower.count >= 3
         
+        let isAppleApp = bundleID?.hasPrefix("com.apple.") == true
+
         let blockedTokens: Set<String> = [
-            "com", "org", "net", "io", "app", "mac", "osx",
-            "microsoft", "apple", "google", "adobe", "electron"
+            "com", "org", "net", "io", "co", "dev",
+            "app", "apps", "mac", "macos", "osx", "apple",
+            "helper", "agent", "daemon", "service", "updater", "launcher",
+            "client", "desktop", "viewer", "electron", "gpu", "framework",
+            "microsoft", "google", "adobe", "jetbrains"
         ]
-        
+
         var exactTokens = Set<String>()
         if canMatchByName {
             exactTokens.insert(appNameLower)
+            for word in appNameLower.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) {
+                if word.count >= 4 && !blockedTokens.contains(word) {
+                    exactTokens.insert(word)
+                }
+            }
         }
-        if let lastSegment = bundleID?.split(separator: ".").last.map({ String($0).lowercased() }),
-           lastSegment.count >= 3,
-           !blockedTokens.contains(lastSegment) {
-            exactTokens.insert(lastSegment)
-        }
-        if let bid = bundleID, bid.contains("vscode") {
-            exactTokens.insert("vscode")
+
+        if let bid = bundleID {
+            let segments = bid.split(separator: ".").map { String($0).lowercased() }
+            for seg in segments.dropFirst(2) {
+                if seg.count >= 3 && !blockedTokens.contains(seg) {
+                    exactTokens.insert(seg)
+                }
+            }
+            if bid.contains("vscode") {
+                exactTokens.insert("vscode")
+            }
         }
         
         let foundResiduals = await Task.detached(priority: .userInitiated) { [bundleID, appNameLower, appPathLower, canMatchByName, exactTokens] () -> [ResidualItem] in
@@ -183,29 +197,38 @@ class AppUninstallerService: ObservableObject {
             var results: [ResidualItem] = []
             var seenPaths = Set<String>()
             
-            func matchesTarget(name: String) -> (matched: Bool, confident: Bool) {
+            func matchesTarget(name: String) -> Bool {
                 let lower = name.lowercased()
-                
+
+                // Защита системных бандлов Apple при удалении стороннего софта
+                if !isAppleApp && (lower == "com.apple" || lower.hasPrefix("com.apple.")) {
+                    return false
+                }
+
                 if let bid = bundleID, !bid.isEmpty {
-                    if lower == bid || lower.hasPrefix(bid + ".") || lower.hasPrefix(bid + "-") || lower.hasPrefix(bid + "_") || lower.contains(bid) {
-                        return (true, true)
+                    if lower == bid
+                        || lower.hasPrefix(bid + ".")
+                        || lower.hasPrefix(bid + "-")
+                        || lower.hasPrefix(bid + "_") {
+                        return true
                     }
                 }
-                
+
                 if canMatchByName && lower == appNameLower {
-                    return (true, true)
+                    return true
                 }
-                
+
                 let parts = lower.split { ch in
                     !ch.isLetter && !ch.isNumber
                 }.map(String.init)
-                
-                if exactTokens.contains(where: { parts.contains($0) }) {
-                    let isDirectName = canMatchByName && parts.contains(appNameLower)
-                    return (true, isDirectName)
+
+                // Точное совпадение одного из токенов приложения (исключая общие слова вроде macos)
+                let filteredParts = parts.filter { !blockedTokens.contains($0) }
+                if exactTokens.contains(where: { filteredParts.contains($0) }) {
+                    return true
                 }
-                
-                return (false, false)
+
+                return false
             }
             
             func addResidual(url: URL, category: String, confident: Bool, followSymlinks: Bool = false, isDockTile: Bool = false) {
@@ -274,9 +297,8 @@ class AppUninstallerService: ObservableObject {
                     let isSymlink = (try? itemURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
                     if isSymlink { continue }
                     
-                    let match = matchesTarget(name: itemURL.lastPathComponent)
-                    if match.matched {
-                        addResidual(url: itemURL, category: target.category, confident: match.confident)
+                    if matchesTarget(name: itemURL.lastPathComponent) {
+                        addResidual(url: itemURL, category: target.category, confident: true)
                     }
                 }
             }
@@ -305,9 +327,8 @@ class AppUninstallerService: ObservableObject {
                     let isSymlink = (try? itemURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
                     if isSymlink { continue }
                     
-                    let match = matchesTarget(name: itemURL.lastPathComponent)
-                    if match.matched {
-                        addResidual(url: itemURL, category: target.category, confident: match.confident)
+                    if matchesTarget(name: itemURL.lastPathComponent) {
+                        addResidual(url: itemURL, category: target.category, confident: true)
                     }
                 }
             }
@@ -332,9 +353,8 @@ class AppUninstallerService: ObservableObject {
                     
                     let rawName = itemURL.lastPathComponent
                     let cleanedName = rawName.hasPrefix(".") ? String(rawName.dropFirst()) : rawName
-                    let match = matchesTarget(name: cleanedName)
-                    if match.matched {
-                        addResidual(url: itemURL, category: root.category, confident: match.confident)
+                    if matchesTarget(name: cleanedName) {
+                        addResidual(url: itemURL, category: root.category, confident: true)
                     }
                 }
             }
