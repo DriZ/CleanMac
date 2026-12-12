@@ -120,15 +120,15 @@ enum PrivilegedFileRemover {
         let escapedPath = url.path.replacingOccurrences(of: "\"", with: "\\\"")
         let shellCommand = "rm -rf \"\(escapedPath)\""
         let appleScriptSource = "do shell script \"\(shellCommand.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
-        
+
         var errorDict: NSDictionary?
         guard let script = NSAppleScript(source: appleScriptSource) else {
-            throw NSError(domain: "CleanMac.PrivilegedRemover", code: -1, userInfo: [NSLocalizedDescriptionKey: "Не удалось создать AppleScript"])
+            throw NSError(domain: "CleanMac.PrivilegedRemover", code: -1, userInfo: [NSLocalizedDescriptionKey: L10n.Uninstaller.appleScriptCreateFailed])
         }
-        
+
         _ = script.executeAndReturnError(&errorDict)
         if let errorDict = errorDict {
-            let message = (errorDict[NSAppleScript.errorMessage] as? String) ?? "Отклонено или ошибка прав администратора"
+            let message = (errorDict[NSAppleScript.errorMessage] as? String) ?? L10n.Uninstaller.adminAuthFailedOrDenied
             throw NSError(domain: "CleanMac.PrivilegedRemover", code: -2, userInfo: [NSLocalizedDescriptionKey: message])
         }
     }

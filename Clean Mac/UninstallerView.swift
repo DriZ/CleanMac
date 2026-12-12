@@ -11,6 +11,7 @@ struct UninstallerView: View {
     let accentColor: Color
     
     @ObservedObject var service: AppUninstallerService
+    @ObservedObject private var fdaManager = FullDiskAccessManager.shared
     @State private var selectedAppID: InstalledApp.ID?
     @State private var searchText: String = ""
     @State private var statusMessage: String?
@@ -50,14 +51,12 @@ struct UninstallerView: View {
             .filter(\.isSelected)
             .map(\.url.path)
 
-        // Если сам .app не попал в residuals, добавляем его путь явно
         var targets = selectedResidualPaths
         let appPath = app.appURL.standardizedFileURL.path
         if !targets.contains(appPath) {
             targets.append(appPath)
         }
 
-        // Скрипт ждёт завершения Clean Mac, переносит цели в ~/.Trash (или удаляет) и открывает Корзину
         let shellScript = """
         sleep 0.6
         TRASH_DIR="$HOME/.Trash"
@@ -200,14 +199,14 @@ struct UninstallerView: View {
             rightColumn
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, 44) // Отступ под верхнюю панель окна
+        .padding(.top, 44)
         .padding([.leading, .trailing, .bottom], 20)
         .task {
+            fdaManager.refreshStatus()
             if service.apps.isEmpty && !service.isLoadingApps {
                 await service.loadApplications()
             }
 
-            // Заполняем кэш дат после загрузки списка приложений
             var updated: [String: Date] = [:]
             for app in service.apps {
                 let attrs = try? FileManager.default.attributesOfItem(atPath: app.appURL.path)
@@ -223,13 +222,19 @@ struct UninstallerView: View {
                 await triggerResidualScan(for: newValue)
             }
         }
+        .onChange(of: fdaManager.hasFullDiskAccess) { hasAccess in
+            guard hasAccess, let id = selectedAppID,
+                  let idx = service.apps.firstIndex(where: { $0.id == id }) else { return }
+            Task {
+                await service.scanResiduals(for: idx)
+            }
+        }
         .maximizeWindowOnDoubleClick()
     }
     
     // MARK: - Левая колонка: поиск и список приложений
     private var leftColumn: some View {
         VStack(spacing: 12) {
-            // Поиск
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.white.opacity(0.5))
@@ -281,7 +286,6 @@ struct UninstallerView: View {
                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
             )
             
-            // Список приложений
             if service.isLoadingApps {
                 VStack(spacing: 12) {
                     ProgressView()
@@ -323,6 +327,10 @@ struct UninstallerView: View {
     // MARK: - Правая колонка: детали и остаточные файлы
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if !fdaManager.hasFullDiskAccess {
+                fullDiskAccessBanner
+            }
+
             if let statusMessage {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
@@ -346,7 +354,6 @@ struct UninstallerView: View {
             if let idx = selectedAppIndex {
                 let app = service.apps[idx]
                 
-                // Шапка выбранного приложения
                 HStack(spacing: 16) {
                     Image(nsImage: app.icon)
                         .resizable()
@@ -371,7 +378,6 @@ struct UninstallerView: View {
                 
                 Divider().background(Color.white.opacity(0.12))
                 
-                // Заголовок списка остатков
                 HStack(spacing: 10) {
                     Text(L10n.Uninstaller.leftoversTitle)
                         .font(.system(size: 14, weight: .semibold))
@@ -427,7 +433,6 @@ struct UninstallerView: View {
                         .fixedSize(horizontal: true, vertical: false)
                 }
                 
-                // Список найденных следов
                 if app.residuals.isEmpty && !app.isScanningResiduals {
                     VStack(spacing: 8) {
                         Image(systemName: "tray")
@@ -465,12 +470,12 @@ struct UninstallerView: View {
                                             .font(.caption)
                                             .foregroundColor(.white.opacity(0.65))
 
-                                        Text(group.folderName)
+                                        Text(L10n.Uninstaller.localizedCategory(group.folderName))
                                             .font(.caption.weight(.semibold))
                                             .foregroundColor(.white.opacity(0.85))
                                             .lineLimit(1)
 
-                                        Text("(\(group.indices.count))")
+                                        Text(verbatim: "(\(group.indices.count))")
                                             .font(.caption2)
                                             .foregroundColor(.white.opacity(0.45))
 
@@ -513,7 +518,6 @@ struct UninstallerView: View {
                 
                 Spacer(minLength: 0)
                 
-                // Нижняя панель с кнопкой удаления
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.Uninstaller.totalToTrash)
@@ -596,6 +600,46 @@ struct UninstallerView: View {
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
     }
+
+    private var fullDiskAccessBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(.orange)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.Uninstaller.fdaBannerTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.white)
+                Text(L10n.Uninstaller.fdaBannerSubtitle)
+                    .font(.caption2)
+                    .foregroundColor(.white.opacity(0.68))
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                fdaManager.openSystemSettings()
+            } label: {
+                Text(L10n.Uninstaller.openSettingsButton)
+                    .font(.caption.weight(.medium))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+        }
+        .padding(10)
+        .background(Color.orange.opacity(0.12))
+        .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.orange.opacity(0.3), lineWidth: 1)
+        )
+    }
     
     private func triggerResidualScan(for appID: InstalledApp.ID) async {
         guard let idx = service.apps.firstIndex(where: { $0.id == appID }) else { return }
@@ -663,7 +707,10 @@ private struct ResidualRowView: View {
     
     var body: some View {
         HStack(spacing: 10) {
-            Toggle("", isOn: $item.isSelected)
+            Toggle(isOn: $item.isSelected)
+            {
+                EmptyView()
+            }
                 .toggleStyle(.checkbox)
                 .tint(accentColor)
                 .labelsHidden()
@@ -673,19 +720,33 @@ private struct ResidualRowView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.white.opacity(item.isSelected ? 0.95 : 0.45))
                     .lineLimit(1)
-                
-                Text("\(item.category) • \(item.url.path)")
+
+                Text(verbatim: item.url.path)
                     .font(.system(size: 10))
                     .foregroundColor(.white.opacity(0.45))
                     .lineLimit(1)
+                    .truncationMode(.middle)
             }
             
             Spacer()
-            
-            Text(item.isDockTile ? L10n.Uninstaller.dockTile : item.size.formattedFileSize)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.7))
-                .fixedSize(horizontal: true, vertical: false)
+
+            if item.isDockTile {
+                Text(L10n.Uninstaller.dockTile)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.white.opacity(0.7))
+                    .fixedSize(horizontal: true, vertical: false)
+            } else if item.isAccessRestricted {
+                Text(L10n.Uninstaller.accessRestricted)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.orange.opacity(0.9))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .help(L10n.Uninstaller.accessRestrictedHelp)
+            } else {
+                Text(item.size.formattedFileSize)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.white.opacity(0.7))
+                    .fixedSize(horizontal: true, vertical: false)
+            }
 
             Button {
                 revealInFinder(url: item.url)
@@ -705,7 +766,7 @@ private struct ResidualRowView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             } label: {
-                Label(L10n.Uninstaller.copyPath, systemImage: "doc.on.doc")
+                Label(L10n.Common.copyPath, systemImage: "doc.on.doc")
             }
         }
     }

@@ -88,10 +88,10 @@ struct SettingsView: View {
                                 .cornerRadius(10)
                             
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("\(L10n.Common.appName)")
+                                Text(L10n.Common.appName)
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundColor(.white)
-                                Text("\(L10n.Settings.versionLabel) \(settings.currentVersionString)")
+                                Text(L10n.Settings.versionLabel + settings.currentVersionString)
                                     .font(.system(size: 12, design: .monospaced))
                                     .foregroundColor(.white.opacity(0.6))
                             }
@@ -191,7 +191,10 @@ struct SettingsView: View {
                             
                             Spacer()
                             
-                            Toggle("", isOn: $settings.autoCheckUpdates)
+                            Toggle(isOn: $settings.autoCheckUpdates)
+                            {
+                                EmptyView()
+                            }
                                 .toggleStyle(.switch)
                                 .tint(accentColor)
                                 .labelsHidden()

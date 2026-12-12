@@ -114,7 +114,7 @@ struct CleanupView: View {
                 } label: {
                     Image(systemName: allGroupsCollapsed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 }
-                .help(allGroupsCollapsed ? "Развернуть все группы" : "Свернуть все группы")
+                .help(allGroupsCollapsed ? L10n.Cleanup.expandAllGroups : L10n.Cleanup.collapseAllGroups)
                 .disabled(viewModel.isScanning || viewModel.isCleaning)
             }
 
@@ -195,7 +195,7 @@ struct CleanupView: View {
                         Text(group.title)
                             .font(.system(size: 13.5, weight: .semibold))
 
-                        Text("(\(group.items.count))")
+                        Text(verbatim: "(\(group.items.count))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -244,24 +244,25 @@ struct CleanupView: View {
 
         return HStack(spacing: 12) {
             Toggle(
-                "",
                 isOn: Binding(
                     get: { item.isSelected },
                     set: { _ in viewModel.toggleSelection(for: item.id) }
                 )
-            )
+            ) {
+                EmptyView()
+            }
             .labelsHidden()
             .disabled(viewModel.isCleaning)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.name)
+                    Text(verbatim: item.name)
                         .font(.body.weight(isSmall ? .regular : .medium))
                         .foregroundStyle(isSmall ? .secondary : .primary)
                         .lineLimit(1)
 
                     if isCaution {
-                        Text("Осторожно")
+                        Text(L10n.Cleanup.cautionBadge)
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 6)
@@ -270,7 +271,7 @@ struct CleanupView: View {
                     }
                 }
 
-                Text(item.url.path)
+                Text(verbatim: item.url.path)
                     .font(.caption)
                     .foregroundStyle(.secondary.opacity(isSmall ? 0.75 : 1.0))
                     .lineLimit(1)
@@ -301,7 +302,7 @@ struct CleanupView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             } label: {
-                Label(L10n.Cleanup.copyPath, systemImage: "doc.on.doc")
+                Label(L10n.Common.copyPath, systemImage: "doc.on.doc")
             }
         }
     }

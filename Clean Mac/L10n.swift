@@ -53,6 +53,7 @@ enum L10n {
         nonisolated static var showInFinder: String { L10n.tr("common.show_in_finder") }
         nonisolated static var fullDiskAccessActive: String { L10n.tr("full_disk_access_active") }
         nonisolated static var openFullDiskAccess: String { L10n.tr("open_full_disk_access") }
+        nonisolated static var copyPath: String { L10n.tr("common.copy_path") }
     }
     
     enum Sidebar {
@@ -79,6 +80,9 @@ enum L10n {
     }
 
     enum Cleanup {
+        nonisolated static var expandAllGroups: String { L10n.tr("cleanup.expand_all_groups") }
+        nonisolated static var collapseAllGroups: String { L10n.tr("cleanup.collapse_all_groups") }
+        nonisolated static var cautionBadge: String { L10n.tr("cleanup.caution_badge") }
         nonisolated static var title: String { L10n.tr("cleanup.title") }
         nonisolated static var selectSafe: String { L10n.tr("cleanup.action.select_safe") }
         nonisolated static var deselectAll: String { L10n.tr("cleanup.action.deselect_all") }
@@ -88,7 +92,6 @@ enum L10n {
         nonisolated static var scanning: String { L10n.tr("cleanup.scanning") }
         nonisolated static var nothingFound: String { L10n.tr("cleanup.nothing_found") }
         nonisolated static var scanHint: String { L10n.tr("cleanup.scan_hint") }
-        nonisolated static var copyPath: String { L10n.tr("cleanup.copy_path") }
         nonisolated static var confirmMoveTitle: String { L10n.tr("cleanup.confirm_move.title") }
         nonisolated static var confirmMoveAction: String { L10n.tr("cleanup.confirm_move.action") }
         nonisolated static var confirmMoveMessage: String { L10n.tr("cleanup.confirm_move.message") }
@@ -103,6 +106,67 @@ enum L10n {
     }
     
     enum Uninstaller {
+        nonisolated static var fdaBannerTitle: String { L10n.tr("uninstaller.fda_banner_title") }
+        nonisolated static var fdaBannerSubtitle: String { L10n.tr("uninstaller.fda_banner_subtitle") }
+        nonisolated static var openSettingsButton: String { L10n.tr("uninstaller.open_settings_button") }
+        nonisolated static var accessRestricted: String { L10n.tr("uninstaller.access_restricted") }
+        nonisolated static var accessRestrictedHelp: String { L10n.tr("uninstaller.access_restricted_help") }
+        nonisolated static var appleScriptCreateFailed: String { L10n.tr("uninstaller.applescript_create_failed") }
+        nonisolated static var adminAuthFailedOrDenied: String { L10n.tr("uninstaller.admin_auth_failed_or_denied") }
+
+        nonisolated static func partialUninstallFailed(_ names: String, _ reason: String) -> String {
+            L10n.tr("uninstaller.partial_uninstall_failed_format", names, reason)
+        }
+        
+        nonisolated static func localizedCategory(_ rawCategory: String) -> String {
+            switch rawCategory {
+            case "Caches":
+                return L10n.tr("uninstaller.category.caches")
+            case "Preferences":
+                return L10n.tr("uninstaller.category.preferences")
+            case "Preferences (ByHost)":
+                return L10n.tr("uninstaller.category.preferences_by_host")
+            case "Applications":
+                return L10n.tr("uninstaller.category.applications")
+            case "Application Support":
+                return L10n.tr("uninstaller.category.application_support")
+            case "Saved State":
+                return L10n.tr("uninstaller.category.saved_state")
+            case "Containers":
+                return L10n.tr("uninstaller.category.containers")
+            case "Group Containers":
+                return L10n.tr("uninstaller.category.group_containers")
+            case "WebKit":
+                return L10n.tr("uninstaller.category.webkit")
+            case "HTTPStorages":
+                return L10n.tr("uninstaller.category.http_storages")
+            case "Logs":
+                return L10n.tr("uninstaller.category.logs")
+            case "Launch Agents":
+                return L10n.tr("uninstaller.category.launch_agents")
+            case "System Launch Agents":
+                return L10n.tr("uninstaller.category.system_launch_agents")
+            case "System Launch Daemons":
+                return L10n.tr("uninstaller.category.system_launch_daemons")
+            case "System Cache":
+                return L10n.tr("uninstaller.category.system_cache")
+            case "Home Dotfolder":
+                return L10n.tr("uninstaller.category.home_dotfolder")
+            case "Config":
+                return L10n.tr("uninstaller.category.config")
+            case "Cache":
+                return L10n.tr("uninstaller.category.cache")
+            case "CLI Binary":
+                return L10n.tr("uninstaller.category.cli_binary")
+            case "Homebrew Binary":
+                return L10n.tr("uninstaller.category.homebrew_binary")
+            case "Dock Icon":
+                return L10n.tr("uninstaller.category.dock_icon")
+            default:
+                return rawCategory
+            }
+        }
+        
         nonisolated static var sortDateNewest: String { L10n.tr("uninstaller.sort.date_newest") }
         nonisolated static var sortDateOldest: String { L10n.tr("uninstaller.sort.date_oldest") }
         nonisolated static var sortName: String { L10n.tr("uninstaller.sort.name") }
@@ -133,7 +197,6 @@ enum L10n {
         nonisolated static var moveToTrash: String { L10n.tr("uninstaller.move_to_trash") }
         nonisolated static var selectAppPrompt: String { L10n.tr("uninstaller.select_app_prompt") }
         nonisolated static var dockTile: String { L10n.tr("uninstaller.dock_tile") }
-        nonisolated static var copyPath: String { L10n.tr("uninstaller.copy_path") }
 
         nonisolated static func leftoversSize(_ size: String) -> String {
             L10n.tr("uninstaller.leftovers_size_format", size)

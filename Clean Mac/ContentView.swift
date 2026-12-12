@@ -73,7 +73,7 @@ struct ContentView: View {
                 mainContentView
             }
         }
-        .frame(minWidth: 850, minHeight: 560)
+        .frame(minWidth: 960, minHeight: 620)
         .ignoresSafeArea()
         .task {
             guard !didStartPrefetch else { return }

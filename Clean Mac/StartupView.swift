@@ -252,7 +252,7 @@ struct StartupView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
 
-                Text("(\(subgroup.items.count))")
+                Text(verbatim: "(\(subgroup.items.count))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -306,7 +306,7 @@ struct StartupView: View {
                 HStack(spacing: 6) {
                     Text(title)
                         .font(.system(size: 13.5, weight: .semibold))
-                    Text("(\(count))")
+                    Text(verbatim: "(\(count))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -566,10 +566,12 @@ private struct StartupRowView: View {
                 .fixedSize(horizontal: true, vertical: false)
 
             if allowsToggle {
-                Toggle("", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { item.isEnabled },
                     set: { onToggle($0) }
-                ))
+                )) {
+                    EmptyView()
+                }
                 .toggleStyle(.switch)
                 .tint(accentColor)
                 .labelsHidden()
