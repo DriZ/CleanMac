@@ -31,10 +31,10 @@ struct UninstallerView: View {
 
         var title: String {
             switch self {
-            case .dateNewest: return L10n.Uninstaller.sortDateNewest
-            case .dateOldest: return L10n.Uninstaller.sortDateOldest
-            case .name: return L10n.Uninstaller.sortName
-            case .size: return L10n.Uninstaller.sortSize
+            case .dateNewest: return LanguageManager.tr("uninstaller.sort.date_newest")
+            case .dateOldest: return LanguageManager.tr("uninstaller.sort.date_oldest")
+            case .name: return LanguageManager.tr("uninstaller.sort.name")
+            case .size: return LanguageManager.tr("uninstaller.sort.size")
             }
         }
     }
@@ -82,7 +82,7 @@ struct UninstallerView: View {
             try process.run()
             NSApp.terminate(nil)
         } catch {
-            statusMessage = L10n.Uninstaller.uninstallError(error.localizedDescription)
+            statusMessage = LanguageManager.tr("uninstaller.uninstall_error_format", error.localizedDescription)
         }
     }
     
@@ -238,7 +238,7 @@ struct UninstallerView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.white.opacity(0.5))
-                TextField(L10n.Uninstaller.searchPlaceholder, text: $searchText)
+                TextField(LanguageManager.tr("uninstaller.search_placeholder"), text: $searchText)
                     .textFieldStyle(.plain)
                     .foregroundColor(.white)
                 if !searchText.isEmpty {
@@ -289,7 +289,7 @@ struct UninstallerView: View {
             if service.isLoadingApps {
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text(L10n.Uninstaller.loadingApps)
+                    Text(LanguageManager.tr("uninstaller.loading_apps"))
                         .font(.caption)
                         .foregroundColor(.white.opacity(0.6))
                 }
@@ -339,7 +339,7 @@ struct UninstallerView: View {
                         .font(.caption)
                         .foregroundColor(.white)
                     Spacer()
-                    Button(L10n.Uninstaller.hide) {
+                    Button(LanguageManager.tr("uninstaller.hide")) {
                         self.statusMessage = nil
                     }
                     .font(.caption)
@@ -364,11 +364,11 @@ struct UninstallerView: View {
                             .font(.system(size: 22, weight: .bold))
                             .foregroundColor(.white)
                         
-                        Text(app.bundleIdentifier ?? L10n.Uninstaller.noBundleId)
+                        Text(app.bundleIdentifier ?? LanguageManager.tr("uninstaller.no_bundle_id"))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundColor(.white.opacity(0.55))
                         
-                        Text(L10n.Uninstaller.appVersionAndSize(app.version, app.appSize.formattedFileSize))
+                        Text(LanguageManager.tr("uninstaller.app_version_and_size_format", app.version, app.appSize.formattedFileSize))
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.7))
                     }
@@ -379,7 +379,7 @@ struct UninstallerView: View {
                 Divider().background(Color.white.opacity(0.12))
                 
                 HStack(spacing: 10) {
-                    Text(L10n.Uninstaller.leftoversTitle)
+                    Text(LanguageManager.tr("uninstaller.leftovers_title"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white.opacity(0.9))
 
@@ -399,7 +399,7 @@ struct UninstallerView: View {
                                 service.apps[idx].residuals[i].isSelected = targetState
                             }
                         } label: {
-                            Text(allSelected ? L10n.Uninstaller.deselectAll : L10n.Uninstaller.selectAll)
+                            Text(LanguageManager.tr(allSelected ? "uninstaller.deselect_all" : "uninstaller.select_all"))
                                 .font(.caption.weight(.medium))
                                 .foregroundColor(.white.opacity(0.85))
                                 .padding(.horizontal, 8)
@@ -414,7 +414,7 @@ struct UninstallerView: View {
                             }
                         } label: {
                             Label(
-                                groupResidualsByFolder ? L10n.Uninstaller.groupByFolder : L10n.Uninstaller.groupAsList,
+                                LanguageManager.tr(groupResidualsByFolder ? "uninstaller.group_by_folder" : "uninstaller.group_as_list"),
                                 systemImage: groupResidualsByFolder ? "folder.fill" : "list.bullet"
                             )
                             .font(.caption.weight(.medium))
@@ -427,7 +427,7 @@ struct UninstallerView: View {
                     }
 
                     let residualsTotal = app.residuals.filter(\.isSelected).reduce(0) { $0 + $1.size }
-                    Text(L10n.Uninstaller.leftoversSize(residualsTotal.formattedFileSize))
+                    Text(LanguageManager.tr("uninstaller.leftovers_size_format", residualsTotal.formattedFileSize))
                         .font(.caption)
                         .foregroundColor(accentColor)
                         .fixedSize(horizontal: true, vertical: false)
@@ -438,7 +438,7 @@ struct UninstallerView: View {
                         Image(systemName: "tray")
                             .font(.system(size: 28))
                             .foregroundColor(.white.opacity(0.35))
-                        Text(L10n.Uninstaller.noLeftoversFound)
+                        Text(LanguageManager.tr("uninstaller.no_leftovers_found"))
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.55))
                     }
@@ -470,7 +470,7 @@ struct UninstallerView: View {
                                             .font(.caption)
                                             .foregroundColor(.white.opacity(0.65))
 
-                                        Text(L10n.Uninstaller.localizedCategory(group.folderName))
+                                        Text(LanguageManager.localizedCategory(group.folderName))
                                             .font(.caption.weight(.semibold))
                                             .foregroundColor(.white.opacity(0.85))
                                             .lineLimit(1)
@@ -520,7 +520,7 @@ struct UninstallerView: View {
                 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.Uninstaller.totalToTrash)
+                        Text(LanguageManager.tr("uninstaller.total_to_trash"))
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.6))
                         Text(app.totalRemovalSize.formattedFileSize)
@@ -550,8 +550,8 @@ struct UninstallerView: View {
                             }
                             Text(
                                 selfApp
-                                    ? L10n.Uninstaller.selfDestruct
-                                    : (isUninstalling ? L10n.Uninstaller.uninstalling : L10n.Uninstaller.moveToTrash)
+                                    ? LanguageManager.tr("uninstaller.self_destruct")
+                                    : LanguageManager.tr(isUninstalling ? "uninstaller.uninstalling" : "uninstaller.move_to_trash")
                             )
                             .fixedSize(horizontal: true, vertical: false)
                         }
@@ -567,16 +567,16 @@ struct UninstallerView: View {
                     .buttonStyle(.plain)
                     .disabled(isUninstalling)
                     .alert(
-                        L10n.Uninstaller.selfDestructTitle,
+                        LanguageManager.tr("uninstaller.self_destruct_title"),
                         isPresented: $showSelfDestructAlert,
                         presenting: app
                     ) { targetApp in
-                        Button(L10n.Uninstaller.cancel, role: .cancel) {}
-                        Button(L10n.Uninstaller.selfDestructConfirm, role: .destructive) {
+                        Button(LanguageManager.tr("common.cancel"), role: .cancel) {}
+                        Button(LanguageManager.tr("uninstaller.self_destruct_confirm"), role: .destructive) {
                             triggerSelfDestruct(app: targetApp)
                         }
                     } message: { targetApp in
-                        Text(L10n.Uninstaller.selfDestructMessage(targetApp.name))
+                        Text(LanguageManager.tr("uninstaller.self_destruct_message_format", targetApp.name))
                     }
                 }
                 .padding(.top, 8)
@@ -586,7 +586,7 @@ struct UninstallerView: View {
                     Image(systemName: "app.dashed")
                         .font(.system(size: 40))
                         .foregroundColor(.white.opacity(0.35))
-                    Text(L10n.Uninstaller.selectAppPrompt)
+                    Text(LanguageManager.tr("uninstaller.select_app_prompt"))
                         .foregroundColor(.white.opacity(0.6))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -608,10 +608,10 @@ struct UninstallerView: View {
                 .foregroundColor(.orange)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.Uninstaller.fdaBannerTitle)
+                Text(LanguageManager.tr("uninstaller.fda_banner_title"))
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.white)
-                Text(L10n.Uninstaller.fdaBannerSubtitle)
+                Text(LanguageManager.tr("uninstaller.fda_banner_subtitle"))
                     .font(.caption2)
                     .foregroundColor(.white.opacity(0.68))
                     .lineLimit(2)
@@ -622,7 +622,7 @@ struct UninstallerView: View {
             Button {
                 fdaManager.openSystemSettings()
             } label: {
-                Text(L10n.Uninstaller.openSettingsButton)
+                Text(LanguageManager.tr("uninstaller.open_settings_button"))
                     .font(.caption.weight(.medium))
                     .foregroundColor(.white)
                     .padding(.horizontal, 10)
@@ -655,10 +655,10 @@ struct UninstallerView: View {
         do {
             let freed = app.totalRemovalSize
             try await service.uninstall(app: app)
-            statusMessage = L10n.Uninstaller.movedToTrash(app.name, freed.formattedFileSize)
+            statusMessage = LanguageManager.tr("uninstaller.moved_to_trash_format", app.name, freed.formattedFileSize)
             selectedAppID = service.apps.first?.id
         } catch {
-            statusMessage = L10n.Uninstaller.uninstallError(error.localizedDescription)
+            statusMessage = LanguageManager.tr("uninstaller.uninstall_error_format", error.localizedDescription)
         }
     }
 }
@@ -731,16 +731,16 @@ private struct ResidualRowView: View {
             Spacer()
 
             if item.isDockTile {
-                Text(L10n.Uninstaller.dockTile)
+                Text(LanguageManager.tr("uninstaller.dock_tile"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.white.opacity(0.7))
                     .fixedSize(horizontal: true, vertical: false)
             } else if item.isAccessRestricted {
-                Text(L10n.Uninstaller.accessRestricted)
+                Text(LanguageManager.tr("uninstaller.access_restricted"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.orange.opacity(0.9))
                     .fixedSize(horizontal: true, vertical: false)
-                    .help(L10n.Uninstaller.accessRestrictedHelp)
+                    .help(LanguageManager.tr("uninstaller.access_restricted_help"))
             } else {
                 Text(item.size.formattedFileSize)
                     .font(.system(size: 11, weight: .medium))
@@ -756,7 +756,7 @@ private struct ResidualRowView: View {
                     .foregroundStyle(.white.opacity(0.7))
             }
             .buttonStyle(.plain)
-            .help(L10n.Common.showInFinder)
+            .help(LanguageManager.tr("common.show_in_finder"))
         }
         .padding(8)
         .background(Color.white.opacity(0.04))
@@ -766,7 +766,7 @@ private struct ResidualRowView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             } label: {
-                Label(L10n.Common.copyPath, systemImage: "doc.on.doc")
+                Label(LanguageManager.tr("common.copy_path"), systemImage: "doc.on.doc")
             }
         }
     }

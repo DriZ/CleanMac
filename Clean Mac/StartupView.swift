@@ -71,19 +71,19 @@ struct StartupView: View {
             footer
             
             .confirmationDialog(
-                L10n.Startup.confirmDeleteTitle(pendingDeleteItem?.name ?? ""),
+                LanguageManager.tr("startup.confirm_delete_title", pendingDeleteItem?.name ?? ""),
                 isPresented: $showDeleteConfirmation,
                 presenting: pendingDeleteItem
             ) { target in
-                Button(L10n.Startup.remove, role: .destructive) {
+                Button(LanguageManager.tr("startup.action.remove"), role: .destructive) {
                     performRemove(item: target)
                     pendingDeleteItem = nil
                 }
-                Button(L10n.Common.cancel, role: .cancel) {
+                Button(LanguageManager.tr("common.cancel"), role: .cancel) {
                     pendingDeleteItem = nil
                 }
             } message: { target in
-                Text(L10n.Startup.confirmDeleteMessage(target.path))
+                Text(LanguageManager.tr("startup.confirm_delete_message", target.path))
             }
         }
         .padding(18)
@@ -100,9 +100,9 @@ struct StartupView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.Startup.title)
+            Text(LanguageManager.tr("startup.title"))
                 .font(.title2.bold())
-            Text(L10n.Startup.subtitle)
+            Text(LanguageManager.tr("startup.subtitle"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -111,8 +111,8 @@ struct StartupView: View {
 
     private var loadingView: some View {
         VStack(spacing: 10) {
-            ProgressView(L10n.Startup.scanning)
-            Text(L10n.Startup.scanningDetails)
+            ProgressView(LanguageManager.tr("startup.scanning"))
+            Text(LanguageManager.tr("startup.scanning_description"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -124,9 +124,9 @@ struct StartupView: View {
             Image(systemName: "bolt.circle")
                 .font(.system(size: 40))
                 .foregroundStyle(.secondary)
-            Text(L10n.Startup.emptyTitle)
+            Text(LanguageManager.tr("startup.empty.title"))
                 .font(.headline)
-            Text(L10n.Startup.emptyDescription)
+            Text(LanguageManager.tr("startup.empty.description"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -152,8 +152,8 @@ struct StartupView: View {
     private var loginItemsCard: some View {
         VStack(spacing: 0) {
             groupHeader(
-                title: L10n.Startup.loginGroupTitle,
-                subtitle: L10n.Startup.loginGroupSubtitle,
+                title: LanguageManager.tr("startup.login_group.title"),
+                subtitle: LanguageManager.tr("startup.login_group.subtitle"),
                 icon: "arrow.right.circle",
                 color: .green,
                 count: loginItems.count,
@@ -195,8 +195,8 @@ struct StartupView: View {
     private var launchServicesCard: some View {
         VStack(spacing: 0) {
             groupHeader(
-                title: L10n.Startup.launchGroupTitle,
-                subtitle: L10n.Startup.launchGroupSubtitle,
+                title: LanguageManager.tr("startup.launch_group.title"),
+                subtitle: LanguageManager.tr("startup.launch_group.subtitle"),
                 icon: "gearshape.2",
                 color: .blue,
                 count: launchItems.count,
@@ -321,7 +321,7 @@ struct StartupView: View {
                 Button {
                     addLoginItemViaPanel()
                 } label: {
-                    Label(L10n.Startup.addLoginItem, systemImage: "plus")
+                    Label(LanguageManager.tr("startup.action.add_login_item"), systemImage: "plus")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
@@ -338,7 +338,7 @@ struct StartupView: View {
         Task {
             let success = await manager.toggle(item: item)
             if success {
-                presentStatus(L10n.Startup.statusToggled(item.name), isError: false)
+                presentStatus(LanguageManager.tr("startup.status.toggled_format", item.name), isError: false)
             } else if let error = manager.lastError {
                 presentStatus(error, isError: true)
             }
@@ -369,15 +369,15 @@ struct StartupView: View {
             if item.type == .loginItem {
                 let success = manager.removeLoginItem(item: item)
                 if success {
-                    presentStatus(L10n.Startup.statusRemovedLoginItem(item.name), isError: false)
+                    presentStatus(LanguageManager.tr("startup.status.removed_login_item_format", item.name), isError: false)
                 } else if let error = manager.lastError {
                     presentStatus(error, isError: true)
                 }
             } else {
                 let success = await manager.removeLaunchItem(item: item)
                 if success {
-                    let msg = L10n.Startup.statusRemoved(item.name)
-                    presentStatus("\(msg) — \(L10n.Startup.checkLeftoversHint)", isError: false)
+                    let msg = LanguageManager.tr("startup.status.removed_format", item.name)
+                    presentStatus("\(msg) — \(LanguageManager.tr("startup.check_leftovers_hint"))", isError: false)
                 } else if let error = manager.lastError {
                     presentStatus(error, isError: true)
                 }
@@ -390,14 +390,14 @@ struct StartupView: View {
             if item.type == .loginItem {
                 let success = manager.removeLoginItem(item: item)
                 if success {
-                    presentStatus(L10n.Startup.statusRemovedLoginItem(item.name), isError: false)
+                    presentStatus(LanguageManager.tr("startup.status.removed_login_item_format", item.name), isError: false)
                 } else if let error = manager.lastError {
                     presentStatus(error, isError: true)
                 }
             } else {
                 let success = await manager.removeLaunchItem(item: item)
                 if success {
-                    presentStatus(L10n.Startup.statusRemoved(item.name), isError: false)
+                    presentStatus(LanguageManager.tr("startup.status.removed_format", item.name), isError: false)
                 } else if let error = manager.lastError {
                     presentStatus(error, isError: true)
                 }
@@ -419,7 +419,7 @@ struct StartupView: View {
             let added = await manager.addLoginItem(appURL: appURL)
             let appName = appURL.deletingPathExtension().lastPathComponent
             if added {
-                presentStatus(L10n.Startup.statusAddedLoginItem(appName), isError: false)
+                presentStatus(LanguageManager.tr("startup.status.added_login_item_format", appName), isError: false)
             } else if let error = manager.lastError {
                 presentStatus(error, isError: true)
             }
@@ -428,7 +428,7 @@ struct StartupView: View {
 
     private var footer: some View {
         HStack {
-            Text(L10n.Startup.totalCount(manager.items.count))
+            Text(LanguageManager.tr("startup.total_format", manager.items.count))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -440,11 +440,11 @@ struct StartupView: View {
                     if let error = manager.lastError {
                         presentStatus(error, isError: true)
                     } else {
-                        presentStatus(L10n.Startup.listRefreshed, isError: false)
+                        presentStatus(LanguageManager.tr("startup.status.refreshed"), isError: false)
                     }
                 }
             } label: {
-                Label(L10n.Startup.refresh, systemImage: "arrow.clockwise")
+                Label(LanguageManager.tr("startup.refresh"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
@@ -547,7 +547,7 @@ private struct StartupRowView: View {
                             .foregroundStyle(.orange)
                     }
 
-                    Text(hasValidPath ? item.path : L10n.Startup.missingApp)
+                    Text(hasValidPath ? item.path : LanguageManager.tr("startup.missing_app"))
                         .font(.caption)
                         .foregroundStyle(hasValidPath ? Color.secondary : Color.orange.opacity(0.9))
                         .lineLimit(1)
@@ -586,7 +586,7 @@ private struct StartupRowView: View {
             }
             .buttonStyle(.plain)
             .disabled(!hasValidPath)
-            .help(L10n.Common.showInFinder)
+            .help(LanguageManager.tr("common.show_in_finder"))
 
             Button(action: onRemove) {
                 Image(systemName: "trash")
@@ -595,11 +595,11 @@ private struct StartupRowView: View {
             }
             .buttonStyle(.plain)
             .disabled(isEmbeddedHelper)
-            .help(
+            .help(LanguageManager.tr(
                 isEmbeddedHelper
-                    ? L10n.Startup.embeddedHelperDeleteDisabled
-                    : L10n.Startup.remove
-            )
+                    ? "startup.embedded_helper_delete_disabled"
+                    : "startup.action.remove"
+            ))
         }
         .padding(.leading, indented ? 28 : 14)
         .padding(.trailing, 14)
@@ -617,9 +617,9 @@ private struct StartupRowView: View {
 
     private var typeLabel: String {
         switch item.type {
-        case .launchAgent: return L10n.Startup.typeLaunchAgent
-        case .launchDaemon: return L10n.Startup.typeLaunchDaemon
-        case .loginItem: return L10n.Startup.typeLoginItem
+        case .launchAgent: return LanguageManager.tr("startup.type.launch_agent")
+        case .launchDaemon: return LanguageManager.tr("startup.type.launch_daemon")
+        case .loginItem: return LanguageManager.tr("startup.type.login_item")
         }
     }
 }

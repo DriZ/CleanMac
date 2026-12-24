@@ -18,11 +18,11 @@ enum NavigationTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dashboard: return L10n.Sidebar.dashboard
-        case .cleaner: return L10n.Sidebar.cleaner
-        case .uninstaller: return L10n.Sidebar.uninstaller
-        case .startup: return L10n.Sidebar.startup
-        case .settings: return L10n.Sidebar.settings
+        case .dashboard: return LanguageManager.tr("sidebar.dashboard")
+        case .cleaner: return LanguageManager.tr("sidebar.cleaner")
+        case .uninstaller: return LanguageManager.tr("sidebar.uninstaller")
+        case .startup: return LanguageManager.tr("sidebar.startup")
+        case .settings: return LanguageManager.tr("sidebar.settings")
         }
     }
 
@@ -138,7 +138,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             Spacer().frame(height: 36)
 
-            Text(L10n.Sidebar.toolsHeader)
+            Text(LanguageManager.tr("sidebar.tools_header"))
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(.white.opacity(0.4))
                 .padding(.horizontal, 12)
@@ -168,7 +168,7 @@ struct ContentView: View {
                     Circle()
                         .fill(fdaManager.hasFullDiskAccess ? Color.green : Color.orange)
                         .frame(width: 8, height: 8)
-                    Text(fdaManager.hasFullDiskAccess ? L10n.Common.fullDiskAccessActive : L10n.Common.openFullDiskAccess)
+                    Text(LanguageManager.tr(fdaManager.hasFullDiskAccess ? "common.fda_active" : "common.open_fda"))
                         .font(.caption)
                         .foregroundColor(.white.opacity(fdaManager.hasFullDiskAccess ? 0.8 : 0.9))
                     Spacer()

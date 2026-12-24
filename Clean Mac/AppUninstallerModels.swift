@@ -22,7 +22,7 @@ enum UninstallError: LocalizedError {
         switch self {
         case .partialFailure(let failedPaths, let underlyingError):
             let names = failedPaths.map { URL(fileURLWithPath: $0).lastPathComponent }.joined(separator: ", ")
-            return L10n.Uninstaller.partialUninstallFailed(names, underlyingError.localizedDescription)
+            return LanguageManager.tr("uninstaller.partial_uninstall_failed_format", names, underlyingError.localizedDescription)
         }
     }
 }
@@ -251,8 +251,15 @@ class AppUninstallerService: ObservableObject {
             }
         }
 
+        var vendorTokens = Set<String>()
         if let bid = bundleID {
             let segments = bid.split(separator: ".").map { String($0).lowercased() }
+            if segments.count >= 2 {
+                let vendor = segments[1]
+                if vendor.count >= 4 && !blockedTokens.contains(vendor) {
+                    vendorTokens.insert(vendor)
+                }
+            }
             for seg in segments.dropFirst(2) {
                 if seg.count >= 3 && !blockedTokens.contains(seg) {
                     exactTokens.insert(seg)
@@ -265,7 +272,7 @@ class AppUninstallerService: ObservableObject {
 
         let hasFDA = Self.checkFullDiskAccess()
 
-        let foundResiduals = await Task.detached(priority: .userInitiated) { [bundleID, appNameLower, appPathLower, canMatchByName, exactTokens, hasFDA] () -> [ResidualItem] in
+        let foundResiduals = await Task.detached(priority: .userInitiated) { [bundleID, appNameLower, appPathLower, canMatchByName, exactTokens, vendorTokens, hasFDA] () -> [ResidualItem] in
             let fm = FileManager.default
             let home = fm.homeDirectoryForCurrentUser
             let library = home.appendingPathComponent("Library")
@@ -273,7 +280,7 @@ class AppUninstallerService: ObservableObject {
             var results: [ResidualItem] = []
             var seenPaths = Set<String>()
 
-            func matchesTarget(name: String) -> Bool {
+            func matchesTarget(name: String, allowVendorTokens: Bool = false) -> Bool {
                 let lower = name.lowercased()
 
                 if !isAppleApp && (lower == "com.apple" || lower.hasPrefix("com.apple.")) {
@@ -302,7 +309,36 @@ class AppUninstallerService: ObservableObject {
                     return true
                 }
 
+                if allowVendorTokens && vendorTokens.contains(where: { filteredParts.contains($0) }) {
+                    return true
+                }
+
                 return false
+            }
+
+            func inspectDirectoryAccess(at path: String) -> (hasEntries: Bool, permissionDenied: Bool) {
+                if let entries = try? fm.contentsOfDirectory(atPath: path) {
+                    return (!entries.isEmpty, false)
+                }
+
+                errno = 0
+                guard let dir = opendir(path) else {
+                    let denied = (errno == EACCES || errno == EPERM)
+                    return (false, denied)
+                }
+                defer { closedir(dir) }
+
+                while let entry = readdir(dir) {
+                    let name = withUnsafePointer(to: &entry.pointee.d_name) { ptr in
+                        ptr.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { cStr in
+                            String(cString: cStr)
+                        }
+                    }
+                    if name != "." && name != ".." {
+                        return (true, false)
+                    }
+                }
+                return (false, false)
             }
 
             func addResidual(url: URL, category: String, confident: Bool, followSymlinks: Bool = false, isDockTile: Bool = false) {
@@ -326,25 +362,8 @@ class AppUninstallerService: ObservableObject {
                 }
 
                 let size = AppUninstallerService.computeDirectorySize(at: url, followSymlinks: followSymlinks)
-                var hasEntries = false
-                if let entries = try? fm.contentsOfDirectory(atPath: path), !entries.isEmpty {
-                    hasEntries = true
-                } else if let dir = opendir(path) {
-                    defer { closedir(dir) }
-                    while let entry = readdir(dir) {
-                        let name = withUnsafePointer(to: &entry.pointee.d_name) { ptr in
-                            ptr.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { cStr in
-                                String(cString: cStr)
-                            }
-                        }
-                        if name != "." && name != ".." {
-                            hasEntries = true
-                            break
-                        }
-                    }
-                }
-
-                let restricted = (size == 0) && (hasEntries || !hasFDA)
+                let access = inspectDirectoryAccess(at: path)
+                let restricted = access.permissionDenied || ((size == 0) && (access.hasEntries || !hasFDA))
 
                 results.append(
                     ResidualItem(
@@ -381,11 +400,12 @@ class AppUninstallerService: ObservableObject {
                 }
             }
 
-            // 1. Папки внутри ~/Library (включая LaunchAgents)
+            // 1. Папки внутри ~/Library (включая LaunchAgents и Application Scripts)
             let libraryTargets: [(category: String, folder: URL)] = [
                 ("Caches", library.appendingPathComponent("Caches")),
                 ("Preferences", library.appendingPathComponent("Preferences")),
                 ("Application Support", library.appendingPathComponent("Application Support")),
+                ("Application Scripts", library.appendingPathComponent("Application Scripts")),
                 ("Saved State", library.appendingPathComponent("Saved Application State")),
                 ("Containers", library.appendingPathComponent("Containers")),
                 ("Group Containers", library.appendingPathComponent("Group Containers")),
@@ -412,17 +432,18 @@ class AppUninstallerService: ObservableObject {
                 }
             }
 
-            // 1b. Preferences/ByHost, системные LaunchAgents/LaunchDaemons и кэш пользователя в /var/folders/.../C
+            // 1b. Preferences/ByHost, системные каталоги и кэш пользователя в /var/folders/.../C
             let byHostDir = library.appendingPathComponent("Preferences/ByHost")
             let userVarCDir = URL(fileURLWithPath: NSTemporaryDirectory())
                 .deletingLastPathComponent()
                 .appendingPathComponent("C")
 
-            let extraSystemDirs: [(category: String, folder: URL)] = [
-                ("Preferences (ByHost)", byHostDir),
-                ("System Launch Agents", URL(fileURLWithPath: "/Library/LaunchAgents")),
-                ("System Launch Daemons", URL(fileURLWithPath: "/Library/LaunchDaemons")),
-                ("System Cache", userVarCDir)
+            let extraSystemDirs: [(category: String, folder: URL, allowVendor: Bool)] = [
+                ("Preferences (ByHost)", byHostDir, false),
+                ("System Launch Agents", URL(fileURLWithPath: "/Library/LaunchAgents"), false),
+                ("System Launch Daemons", URL(fileURLWithPath: "/Library/LaunchDaemons"), false),
+                ("System Application Support", URL(fileURLWithPath: "/Library/Application Support"), true),
+                ("System Cache", userVarCDir, false)
             ]
 
             for target in extraSystemDirs {
@@ -436,8 +457,42 @@ class AppUninstallerService: ObservableObject {
                     let isSymlink = (try? itemURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
                     if isSymlink { continue }
 
+                    if matchesTarget(name: itemURL.lastPathComponent, allowVendorTokens: target.allowVendor) {
+                        addResidual(url: itemURL, category: target.category, confident: !target.allowVendor)
+                    }
+                }
+            }
+
+            // 1c. CrashReporter и receipts (.pkg)
+            let crashReporterDir = library.appendingPathComponent("Application Support/CrashReporter")
+            if let crashItems = try? fm.contentsOfDirectory(
+                at: crashReporterDir,
+                includingPropertiesForKeys: [.isSymbolicLinkKey],
+                options: []
+            ) {
+                for itemURL in crashItems {
+                    let isSymlink = (try? itemURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+                    if isSymlink { continue }
+
                     if matchesTarget(name: itemURL.lastPathComponent) {
-                        addResidual(url: itemURL, category: target.category, confident: true)
+                        addResidual(url: itemURL, category: "Crash Reports", confident: false)
+                    }
+                }
+            }
+
+            let receiptsDir = URL(fileURLWithPath: "/private/var/db/receipts")
+            if let receiptItems = try? fm.contentsOfDirectory(
+                at: receiptsDir,
+                includingPropertiesForKeys: [.isSymbolicLinkKey],
+                options: []
+            ) {
+                for itemURL in receiptItems {
+                    let isSymlink = (try? itemURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+                    if isSymlink { continue }
+
+                    let lower = itemURL.lastPathComponent.lowercased()
+                    if let bid = bundleID, !bid.isEmpty, lower.hasPrefix(bid) {
+                        addResidual(url: itemURL, category: "Receipts", confident: false)
                     }
                 }
             }

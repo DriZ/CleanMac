@@ -25,9 +25,9 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.Dashboard.title)
+                        Text(LanguageManager.tr("dashboard.title"))
                             .font(.title2.bold())
-                        Text(L10n.Dashboard.subtitle)
+                        Text(LanguageManager.tr("dashboard.subtitle"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -41,7 +41,7 @@ struct DashboardView: View {
                             await startupManager.load()
                         }
                     } label: {
-                        Label(L10n.Dashboard.rescanAll, systemImage: "arrow.clockwise")
+                        Label(LanguageManager.tr("dashboard.rescan_all"), systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.bordered)
                 }
@@ -51,14 +51,14 @@ struct DashboardView: View {
                         Image(systemName: "exclamationmark.shield.fill")
                             .foregroundStyle(.orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.Dashboard.fdaWarningTitle)
+                            Text(LanguageManager.tr("dashboard.fda_warning.title"))
                                 .font(.callout.weight(.semibold))
-                            Text(L10n.Dashboard.fdaWarningSubtitle)
+                            Text(LanguageManager.tr("dashboard.fda_warning.subtitle"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button(L10n.Common.openFullDiskAccess) {
+                        Button(LanguageManager.tr("common.open_fda")) {
                             onRequestFDA()
                         }
                         .buttonStyle(.borderedProminent)
@@ -70,11 +70,11 @@ struct DashboardView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                     summaryCard(
-                        title: L10n.Sidebar.cleaner,
+                        title: LanguageManager.tr("sidebar.cleaner"),
                         value: cleanupViewModel.isScanning
-                            ? L10n.Cleanup.scanning
+                            ? LanguageManager.tr("cleanup.scanning")
                             : CleanupViewModel.formatBytes(cleanupViewModel.totalBytes),
-                        subtitle: L10n.Dashboard.itemsCount(cleanupViewModel.items.count),
+                        subtitle: LanguageManager.tr("dashboard.items_count_format", cleanupViewModel.items.count),
                         icon: "sparkles",
                         color: NavigationTab.cleaner.accentColor,
                         isLoading: cleanupViewModel.isScanning
@@ -83,11 +83,11 @@ struct DashboardView: View {
                     }
 
                     summaryCard(
-                        title: L10n.Sidebar.uninstaller,
+                        title: LanguageManager.tr("sidebar.uninstaller"),
                         value: uninstallerService.isLoadingApps
-                            ? L10n.Uninstaller.loadingApps
-                            : "\(uninstallerService.apps.count)",
-                        subtitle: L10n.Dashboard.installedAppsSubtitle,
+                            ? LanguageManager.tr("uninstaller.loading_apps")
+                        : String(uninstallerService.apps.count),
+                        subtitle: LanguageManager.tr("dashboard.installed_apps_subtitle"),
                         icon: "trash.square",
                         color: NavigationTab.uninstaller.accentColor,
                         isLoading: uninstallerService.isLoadingApps
@@ -96,11 +96,11 @@ struct DashboardView: View {
                     }
 
                     summaryCard(
-                        title: L10n.Sidebar.startup,
+                        title: LanguageManager.tr("sidebar.startup"),
                         value: startupManager.isLoading
-                            ? L10n.Startup.scanning
+                            ? LanguageManager.tr("startup.scanning")
                             : "\(enabledStartupCount) / \(startupManager.items.count)",
-                        subtitle: L10n.Dashboard.startupActiveSubtitle,
+                        subtitle: LanguageManager.tr("dashboard.startup_active_subtitle"),
                         icon: "bolt.circle",
                         color: NavigationTab.startup.accentColor,
                         isLoading: startupManager.isLoading

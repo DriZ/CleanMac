@@ -62,7 +62,7 @@ struct CleanupView: View {
             }
 
             if viewModel.isScanning {
-                ProgressView(L10n.Cleanup.scanning)
+                ProgressView(LanguageManager.tr("cleanup.scanning"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.items.isEmpty {
                 emptyStateView
@@ -83,21 +83,21 @@ struct CleanupView: View {
     private var headerBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.Cleanup.title)
+                Text(LanguageManager.tr("cleanup.title"))
                     .font(.title2.bold())
-                Text(L10n.Cleanup.found(CleanupViewModel.formatBytes(viewModel.totalBytes)))
+                Text(LanguageManager.tr("cleanup.found_format", CleanupViewModel.formatBytes(viewModel.totalBytes)))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            Button(L10n.Cleanup.selectSafe) {
+            Button(LanguageManager.tr("cleanup.select_safe")) {
                 viewModel.selectAllSafe()
             }
             .disabled(viewModel.items.isEmpty || viewModel.isScanning || viewModel.isCleaning)
 
-            Button(L10n.Cleanup.deselectAll) {
+            Button(LanguageManager.tr("cleanup.deselect_all")) {
                 viewModel.deselectAll()
             }
             .disabled(!viewModel.hasSelectedItems || viewModel.isScanning || viewModel.isCleaning)
@@ -114,14 +114,14 @@ struct CleanupView: View {
                 } label: {
                     Image(systemName: allGroupsCollapsed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 }
-                .help(allGroupsCollapsed ? L10n.Cleanup.expandAllGroups : L10n.Cleanup.collapseAllGroups)
+                .help(LanguageManager.tr(allGroupsCollapsed ? "cleanup.expand_all_groups" : "cleanup.collapse_all_groups"))
                 .disabled(viewModel.isScanning || viewModel.isCleaning)
             }
 
             Button {
                 Task { await viewModel.scan() }
             } label: {
-                Label(L10n.Cleanup.scan, systemImage: "arrow.clockwise")
+                Label(LanguageManager.tr("cleanup.scan"), systemImage: "arrow.clockwise")
             }
             .disabled(viewModel.isScanning || viewModel.isCleaning)
         }
@@ -132,9 +132,9 @@ struct CleanupView: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 36))
                 .foregroundStyle(.secondary)
-            Text(L10n.Cleanup.nothingFound)
+            Text(LanguageManager.tr("cleanup.nothing_found"))
                 .font(.headline)
-            Text(L10n.Cleanup.scanHint)
+            Text(LanguageManager.tr("cleanup.scan_hint"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -262,7 +262,7 @@ struct CleanupView: View {
                         .lineLimit(1)
 
                     if isCaution {
-                        Text(L10n.Cleanup.cautionBadge)
+                        Text(LanguageManager.tr("cleanup.caution_badge"))
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 6)
@@ -292,7 +292,7 @@ struct CleanupView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help(L10n.Common.showInFinder)
+            .help(LanguageManager.tr("common.show_in_finder"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -302,7 +302,7 @@ struct CleanupView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             } label: {
-                Label(L10n.Common.copyPath, systemImage: "doc.on.doc")
+                Label(LanguageManager.tr("common.copy_path"), systemImage: "doc.on.doc")
             }
         }
     }
@@ -326,7 +326,7 @@ struct CleanupView: View {
 
     private var footerBar: some View {
         HStack {
-            Text(L10n.Cleanup.selected(CleanupViewModel.formatBytes(viewModel.selectedBytes)))
+            Text(LanguageManager.tr("cleanup.selected_format", CleanupViewModel.formatBytes(viewModel.selectedBytes)))
                 .font(.callout.weight(.medium))
 
             Spacer()
@@ -338,23 +338,23 @@ struct CleanupView: View {
                     ProgressView()
                         .controlSize(.small)
                 } else {
-                    Label(L10n.Cleanup.moveToTrash, systemImage: "trash")
+                    Label(LanguageManager.tr("cleanup.move_to_trash"), systemImage: "trash")
                 }
             }
             .buttonStyle(.borderedProminent)
             .fixedSize(horizontal: true, vertical: false)
             .disabled(!viewModel.hasSelectedItems || viewModel.isScanning || viewModel.isCleaning)
             .confirmationDialog(
-                L10n.Cleanup.confirmMoveTitle,
+                LanguageManager.tr("cleanup.confirm_move.title"),
                 isPresented: $showReviewConfirmation,
                 titleVisibility: .visible
             ) {
-                Button(L10n.Cleanup.confirmMoveAction, role: .destructive) {
+                Button(LanguageManager.tr("cleanup.confirm_move.action"), role: .destructive) {
                     Task { await viewModel.cleanSelected() }
                 }
-                Button(L10n.Common.cancel, role: .cancel) {}
+                Button(LanguageManager.tr("common.cancel"), role: .cancel) {}
             } message: {
-                Text(L10n.Cleanup.confirmMoveMessage)
+                Text(LanguageManager.tr("cleanup.confirm_move.message"))
             }
         }
     }

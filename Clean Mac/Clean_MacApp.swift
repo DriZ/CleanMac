@@ -9,10 +9,12 @@ import SwiftUI
 
 @main
 struct Clean_MacApp: App {
+    @ObservedObject private var lang = LanguageManager.shared
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(\.locale, lang.activeLocale)
         }
             .windowStyle(.hiddenTitleBar)
     }

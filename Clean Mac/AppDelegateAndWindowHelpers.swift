@@ -123,12 +123,12 @@ enum PrivilegedFileRemover {
 
         var errorDict: NSDictionary?
         guard let script = NSAppleScript(source: appleScriptSource) else {
-            throw NSError(domain: "CleanMac.PrivilegedRemover", code: -1, userInfo: [NSLocalizedDescriptionKey: L10n.Uninstaller.appleScriptCreateFailed])
+            throw NSError(domain: "CleanMac.PrivilegedRemover", code: -1, userInfo: [NSLocalizedDescriptionKey: LanguageManager.tr("uninstaller.applescript_create_failed")])
         }
 
         _ = script.executeAndReturnError(&errorDict)
         if let errorDict = errorDict {
-            let message = (errorDict[NSAppleScript.errorMessage] as? String) ?? L10n.Uninstaller.adminAuthFailedOrDenied
+            let message = (errorDict[NSAppleScript.errorMessage] as? String) ?? LanguageManager.tr("uninstaller.admin_auth_failed_or_denied")
             throw NSError(domain: "CleanMac.PrivilegedRemover", code: -2, userInfo: [NSLocalizedDescriptionKey: message])
         }
     }

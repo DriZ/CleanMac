@@ -94,98 +94,6 @@
         }
       }
     },
-    "cleanup.action.deselect_all" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deselect All"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Снять выбор"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Зняти вибір"
-          }
-        }
-      }
-    },
-    "cleanup.action.move_to_trash" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move to Trash"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Корзину"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "У Кошик"
-          }
-        }
-      }
-    },
-    "cleanup.action.scan" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сканировать"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сканувати"
-          }
-        }
-      }
-    },
-    "cleanup.action.select_safe" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Safe"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Безопасные"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Безпечні"
-          }
-        }
-      }
-    },
     "cleanup.caution_badge" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -301,6 +209,29 @@
         }
       }
     },
+    "cleanup.deselect_all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deselect All"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снять выбор"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зняти вибір"
+          }
+        }
+      }
+    },
     "cleanup.empty.description" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -393,6 +324,29 @@
         }
       }
     },
+    "cleanup.move_to_trash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Trash"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Корзину"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У Кошик"
+          }
+        }
+      }
+    },
     "cleanup.nothing_found" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -462,6 +416,29 @@
         }
       }
     },
+    "cleanup.scan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сканировать"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сканувати"
+          }
+        }
+      }
+    },
     "cleanup.scan_hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -504,6 +481,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сканування..."
+          }
+        }
+      }
+    },
+    "cleanup.select_safe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Безопасные"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Безпечні"
           }
         }
       }
@@ -1884,29 +1884,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Читання LaunchAgents, LaunchDaemons і елементів входу..."
-          }
-        }
-      }
-    },
-    "startup.scanning_details" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reading LaunchAgents, LaunchDaemons, and login items..."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Чтение LaunchAgents, LaunchDaemons и элементов входа..."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Читання LaunchAgents, LaunchDaemons та елементів входу..."
           }
         }
       }
@@ -3452,7 +3429,7 @@
         }
       }
     },
-    "uninstaller.total_to_trash_format" : {
+    "uninstaller.total_to_trash" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -3774,25 +3751,25 @@
         }
       }
     },
-    "version_label" : {
+    "version_label_format" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version "
+            "value" : "Version %1$@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Версия "
+            "value" : "Версия %1$@"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Версія "
+            "value" : "Версія %1$@"
           }
         }
       }

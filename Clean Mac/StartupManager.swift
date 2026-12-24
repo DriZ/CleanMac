@@ -567,7 +567,7 @@ final class StartupManager: ObservableObject {
             items.removeAll { $0.id == item.id }
             return true
         } else {
-            lastError = L10n.Startup.errorRemoveItem(item.name, "AppleScript error")
+            lastError = LanguageManager.tr("startup.error.remove_item_format", item.name, "AppleScript error")
             return false
         }
     }
@@ -608,7 +608,7 @@ final class StartupManager: ObservableObject {
     private func toggleLaunchItem(item: StartupItem) async -> Bool {
         let plistURL = item.url
         guard let plist = NSMutableDictionary(contentsOf: plistURL) else {
-            lastError = L10n.Startup.errorReadPlist(plistURL.lastPathComponent)
+            lastError = LanguageManager.tr("startup.error.read_plist_format", plistURL.lastPathComponent)
             return false
         }
 
@@ -626,7 +626,7 @@ final class StartupManager: ObservableObject {
             let privilegedOk = writePlistWithPrivileges(plist, to: plistURL)
             if !privilegedOk {
                 if lastError == nil {
-                    lastError = L10n.Startup.errorWritePlist(plistURL.path, error.localizedDescription)
+                    lastError = LanguageManager.tr("startup.error.write_plist_format", plistURL.path, error.localizedDescription)
                 }
                 return false
             }
@@ -662,7 +662,7 @@ final class StartupManager: ObservableObject {
             )
             try data.write(to: tempURL, options: .atomic)
         } catch {
-            lastError = L10n.Startup.errorWritePlist(destinationURL.path, error.localizedDescription)
+            lastError = LanguageManager.tr("startup.error.write_plist_format", destinationURL.path, error.localizedDescription)
             return false
         }
 
@@ -720,7 +720,7 @@ final class StartupManager: ObservableObject {
                 items.removeAll { $0.id == item.id }
                 return true
             case .failure(let privError):
-                lastError = L10n.Startup.errorRemoveItem(plistURL.lastPathComponent, privError.localizedDescription)
+                lastError = LanguageManager.tr("startup.error.remove_item_format", plistURL.lastPathComponent, privError.localizedDescription)
                 return false
             }
         }

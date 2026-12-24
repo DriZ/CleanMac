@@ -20,16 +20,16 @@ struct SettingsView: View {
                 
                 // Карточка 1: Локализация
                 settingsCard(
-                    title: L10n.Settings.title,
+                    title: LanguageManager.tr("settings_title"),
                     icon: "globe"
                 ) {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(L10n.Settings.languageLabel)
+                                Text(LanguageManager.tr("language_label"))
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(.white.opacity(0.92))
-                                Text(L10n.Settings.subtitle)
+                                Text(LanguageManager.tr("settings_subtitle"))
                                     .font(.system(size: 11))
                                     .foregroundColor(.white.opacity(0.5))
                             }
@@ -75,7 +75,7 @@ struct SettingsView: View {
                 
                 // Карточка 2: О программе и обновления
                 settingsCard(
-                    title: L10n.Settings.updatesSectionTitle,
+                    title: LanguageManager.tr("updates_section_title"),
                     icon: "arrow.triangle.2.circlepath"
                 ) {
                     VStack(alignment: .leading, spacing: 16) {
@@ -88,10 +88,10 @@ struct SettingsView: View {
                                 .cornerRadius(10)
                             
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(L10n.Common.appName)
+                                Text(LanguageManager.tr("app_name"))
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundColor(.white)
-                                Text(L10n.Settings.versionLabel + settings.currentVersionString)
+                                Text(LanguageManager.tr("version_label_format", settings.currentVersionString))
                                     .font(.system(size: 12, design: .monospaced))
                                     .foregroundColor(.white.opacity(0.6))
                             }
@@ -113,7 +113,7 @@ struct SettingsView: View {
                                             Image(systemName: "arrow.down.circle.fill")
                                                 .font(.system(size: 12, weight: .semibold))
                                         }
-                                        Text(L10n.Settings.installUpdateBtn)
+                                        Text(LanguageManager.tr("install_update_btn"))
                                             .font(.system(size: 12, weight: .semibold))
                                     }
                                     .foregroundColor(.white)
@@ -138,7 +138,7 @@ struct SettingsView: View {
                                             Image(systemName: "arrow.clockwise")
                                                 .font(.system(size: 11, weight: .semibold))
                                         }
-                                        Text(L10n.Settings.checkUpdatesBtn)
+                                        Text(LanguageManager.tr("check_updates_btn"))
                                             .font(.system(size: 12, weight: .semibold))
                                     }
                                     .foregroundColor(.white)
@@ -163,7 +163,7 @@ struct SettingsView: View {
                                 Spacer()
                                 
                                 if let releaseURL = settings.latestReleaseURL {
-                                    Button(L10n.Settings.openReleaseBtn) {
+                                    Button(LanguageManager.tr("open_release_btn")) {
                                         NSWorkspace.shared.open(releaseURL)
                                     }
                                     .font(.system(size: 12, weight: .medium))
@@ -181,10 +181,10 @@ struct SettingsView: View {
                         // Переключатель автопроверки
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(L10n.Settings.autoUpdateLabel)
+                                Text(LanguageManager.tr("auto_update_label"))
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(.white.opacity(0.92))
-                                Text(L10n.Settings.autoUpdateSubtitle)
+                                Text(LanguageManager.tr("auto_update_subtitle"))
                                     .font(.system(size: 11))
                                     .foregroundColor(.white.opacity(0.5))
                             }
@@ -213,10 +213,10 @@ struct SettingsView: View {
     
     private var headerView: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.Settings.title)
+            Text(LanguageManager.tr("settings_title"))
                 .font(.system(size: 24, weight: .bold))
                 .foregroundColor(.white)
-            Text(L10n.Settings.subtitle)
+            Text(LanguageManager.tr("settings_subtitle"))
                 .font(.system(size: 13))
                 .foregroundColor(.white.opacity(0.55))
         }

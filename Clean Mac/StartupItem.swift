@@ -17,11 +17,11 @@ enum StartupItemType: String, CaseIterable, Identifiable, Sendable {
     var localizedTitle: String {
         switch self {
         case .launchAgent:
-            return L10n.Startup.typeLaunchAgent
+            return LanguageManager.tr("startup.type.launch_agent")
         case .launchDaemon:
-            return L10n.Startup.typeLaunchDaemon
+            return LanguageManager.tr("startup.type.launch_daemon")
         case .loginItem:
-            return L10n.Startup.typeLoginItem
+            return LanguageManager.tr("startup.type.login_item")
         }
     }
 }
